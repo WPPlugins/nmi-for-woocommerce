@@ -1,22 +1,22 @@
 === WP NMI Payment Gateway for WooCommerce ===
 Contributors: wpclubz  
-Tags: nmi woocommerce, payment gateway, nmi, network merchants, woocommerce, pci
+Tags: nmi woocommerce, payment gateway, nmi, network merchants, pci
 Plugin URI: https://wpclubz.com  
 Author URI: https://wpclubz.com
 Requires at least: 5.0 
-Tested up to: 6.6.1  
+Tested up to: 6.9
 Requires PHP: 5.6  
-Stable tag: 1.0.0  
+Stable tag: 1.0.1  
 License: GPLv3  
 License URI: [GPLv3 License](https://www.gnu.org/licenses/gpl-3.0.html)
 
-Integrate NMI with WooCommerce for secure, PCI-compliant payments. Accept credit cards and ACH for smooth eCommerce transactions.
+Integrate NMI with WooCommerce for secure, PCI-compliant payments. Accept credit cards and ACH for smooth WooCommerce transactions.
 
 == Description ==
 
-**NMI Gateway for WooCommerce** is a powerful payment gateway plugin that allows you to securely accept credit cards and ACH payments directly on your WooCommerce store. Built with PCI compliance in mind, this plugin ensures that every transaction is handled safely and efficiently through the NMI (Network Merchants, Inc.) gateway, one of the most reliable payment processors in the market that offers robust payment solutions for merchants to accept a variety of payment methods online, including ACH eChecks.
+**NMI ACH Gateway for WooCommerce** is a powerful payment gateway plugin that allows you to securely accept credit cards and ACH payments directly on your WooCommerce store. Built with PCI compliance in mind, this plugin ensures that every transaction is handled safely and efficiently through the NMI (Network Merchants, Inc.) gateway, one of the most reliable payment processors in the market that offers robust payment solutions for merchants to accept a variety of payment methods online, including ACH eChecks.
 
-#### Key Features of WP NMI ACH Gateway for WooCommerce
+#### Key Features of WordPress NMI ACH Gateway for WooCommerce
 * **Easy Installation**: Streamlined setup process with minimal configuration. Once installed, browse WooCommerce Settings - Payments and fill out a few fields, and you’ll be set up to accept credit card payments on your store.
 * **Secure ACH Processing**: Leverages NMI's tokenization library for secure ACH payments, ensuring PCI compliance.
 * **Secure Payment Processing**: Leverages the Collect.js tokenization library to securely transmit payment data directly to NMI, eliminating the need for PCI-DSS certification concerns.
@@ -97,6 +97,11 @@ This plugin integrates with several third-party services to process payments and
 
 
 == Changelog ==
+
+
+
+= 1.0.1 = 
+* Integrated Freemius SDK
 
 = 1.0.0 = 
 * Initial release version

@@ -64,7 +64,7 @@ class woonswpclubz_woonmi extends WC_Payment_Gateway_CC {
 	public function __construct() {
 		 global $woocommerce;
 		$this->id           = 'nmi-for-woocommerce';
-		$this->method_title = __( 'Network Merchants Inc - CC', 'nmi-for-woocommerce' );
+		$this->method_title = __( 'Network Merchants Inc - NMI CC', 'nmi-for-woocommerce' );
 		$this->method_description = __( 'Accept payments seamlessly with eCheck using NMI For WooCommerce.' , 'nmi-for-woocommerce' );
 		$this->icon         = apply_filters( 'woonswpclubz_woonmi_icon', '' );
 		$this->has_fields   = true;

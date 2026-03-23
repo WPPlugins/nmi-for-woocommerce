@@ -178,7 +178,8 @@ class woonswpclubz_woonmi extends WC_Payment_Gateway_CC {
 	public function cancelled_subscription( $order ) {
 		// $profile_id = self::get_subscriptions_woonmi_id( $order );
 
-		$profile_id = get_post_meta( $order->parent_id, 'NMI Subscriber ID', true );
+		$parent_order = wc_get_order( $order->get_parent_id() );
+		$profile_id = $parent_order ? $parent_order->get_meta( 'NMI Subscriber ID', true ) : '';
 
 		// Make sure a subscriptions status is active with NMI
 		$woonmi_args['security_key']        = $this->security_key;
@@ -221,7 +222,7 @@ class woonswpclubz_woonmi extends WC_Payment_Gateway_CC {
 	 * @since 1.1
 	 */
 	public static function get_subscriptions_woonmi_id( $order ) {
-		$profile_id = get_post_meta( $order->id, 'NMI Subscriber ID', true );
+		$profile_id = $order->get_meta( 'NMI Subscriber ID', true );
 
 		return $profile_id;
 	}
@@ -576,7 +577,8 @@ class woonswpclubz_woonmi extends WC_Payment_Gateway_CC {
         if ($order_id) {
             $order = new WC_Order($order_id);
             $title = "NMI - " . strtoupper(str_replace('.', ' ', sanitize_text_field($webhook['event_type'])));
-            update_post_meta($order_id, $title, json_encode($webhook));
+            $order->update_meta_data($title, json_encode($webhook));
+            $order->save();
         } else {
             throw new Exception("Invalid Order ID");
         }
@@ -1451,7 +1453,8 @@ if (is_string($payment_3ds)) {
 			$woonmi_args['three_ds_version'] = $tds->threeDsVersion;
 			$woonmi_args['directory_server_id'] = $tds->directoryServiceId;
 			
-			update_post_meta( $order_id, 'NMI 3DS Response', print_r($tds,true) );
+			$order->update_meta_data( 'NMI 3DS Response', print_r($tds,true) );
+			$order->save();
 
 
 		}else if( !empty($tds) && $tds->cardHolderAuth != 'verified' && $this->checkout_public_key != '' ){
@@ -1533,10 +1536,10 @@ if (is_string($payment_3ds)) {
 				$order->add_order_note( sprintf( __( 'The NMI Payment transaction is successful. The Transaction Id is %1$s. %2$s Card with last digits %3$s and expiry %4$s', 'nmi-for-woocommerce' ), $response['transactionid'], $cardtype, $last_four_digits, $ccexp_expiry ) );
 				$order->payment_complete( $response['transactionid'] );
 
-				update_post_meta( $order_id, 'NMI Transaction ID', $response['transactionid'] );
+				$order->update_meta_data( 'NMI Transaction ID', $response['transactionid'] );
 
 				if ( isset( $response['subscription_id'] ) ) {
-					update_post_meta( $order_id, 'NMI Subscriber ID', $response['subscription_id'] );
+					$order->update_meta_data( 'NMI Subscriber ID', $response['subscription_id'] );
 					if ( class_exists( 'WC_Subscriptions_Order' ) ) {
 						WC_Subscriptions_Manager::activate_subscriptions_for_order( $order );
 					}
@@ -1544,18 +1547,20 @@ if (is_string($payment_3ds)) {
 
 				if ( isset( $response['avsresponse'] ) ) {
 					$text = sprintf( __( '%1$s => %2$s', 'nmi-for-woocommerce' ), $response['avsresponse'], $this->getAVSresponse( $response['avsresponse'] ) );
-					update_post_meta( $order_id, 'AVS Response', $text );
+					$order->update_meta_data( 'AVS Response', $text );
 				}
 
 				if ( isset( $response['cvvresponse'] ) ) {
 					$text = sprintf( __( '%1$s => %2$s', 'nmi-for-woocommerce' ), $response['cvvresponse'], $this->getCVVresponse( $response['cvvresponse'] ) );
-					update_post_meta( $order_id, 'CVV Response', $text );
+					$order->update_meta_data( 'CVV Response', $text );
 				}
 
 				if ( isset( $response['response_code'] ) ) {
 					$text = sprintf( __( '%1$s => %2$s', 'nmi-for-woocommerce' ), $response['response_code'], $this->getCoderesponse( $response['response_code'] ) );
-					update_post_meta( $order_id, 'NMI Response', $text );
+					$order->update_meta_data( 'NMI Response', $text );
 				}
+
+				$order->save();
 
 				if ( isset( $response['customer_vault_id'] ) && isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && $_POST['wc-nmi-for-woocommerce-payment-token'] == 'new' && count( $tokens ) == 0 ) {
 					// Build the token

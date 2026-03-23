@@ -6,7 +6,7 @@ Author URI: https://wpclubz.com
 Requires at least: 5.0 
 Tested up to: 6.9
 Requires PHP: 5.6  
-Stable tag: 1.0.2  
+Stable tag: 1.0.3  
 License: GPLv3  
 License URI: [GPLv3 License](https://www.gnu.org/licenses/gpl-3.0.html)
 
@@ -99,6 +99,11 @@ This plugin integrates with several third-party services to process payments and
 == Changelog ==
 
 
+
+= 1.0.3 =
+* Added High-Performance Order Storage (HPOS) compatibility declaration
+* Replaced all update_post_meta/get_post_meta with HPOS-compatible $order methods
+* Replaced deprecated direct property access ($order->id, $order->parent_id) with getter methods
 
 = 1.0.2 =
 * Fixed "Nonce Value Missing" error on checkout

@@ -3,7 +3,7 @@
 * Plugin Name: NMI for WooCommerce
 * Plugin URI: http://www.wpclubz.com
 * Description: Accept payments seamlessly with NMI for WooCommerce plugin (Network Merchants Inc Gateway).
-* Version: 1.0.1
+* Version: 1.0.2
 * Author: NMI for WooCommerce
 * Author URI: https://profiles.wordpress.org/wpclubz/
 * Domain Path: /languages
@@ -89,7 +89,9 @@ if ( nfw_fs()->is__premium_only() ) {
 	 **/
 	function add_woonmi_gateway( $methods ) {
 		$methods[] = 'woonswpclubz_woonmi';
-		$methods[] = 'woonswpclubz_woonmi_echeck';
+		if ( class_exists( 'woonswpclubz_woonmi_echeck' ) ) {
+			$methods[] = 'woonswpclubz_woonmi_echeck';
+		}
 
 		return $methods;
 	}

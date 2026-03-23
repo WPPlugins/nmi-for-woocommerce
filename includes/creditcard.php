@@ -776,6 +776,8 @@ public function payment_scripts() {
 		if ( $display_tokenization ) {
 			$this->save_payment_method_checkbox();
 		}
+
+		wp_nonce_field( 'wc_woonmi_payment_action', 'wc_woonmi_payment_nonce' );
 	}
 
 	public function validate_fields() {
@@ -797,8 +799,8 @@ public function payment_scripts() {
     }
 
     // Check if the payment token is set and validate it
-    if ( isset( $_POST['wc-woonmi-payment-token'] ) && 'new' !== $_POST['wc-woonmi-payment-token'] ) {
-        $token_id = wc_clean( $_POST['wc-woonmi-payment-token'] );
+    if ( isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && 'new' !== $_POST['wc-nmi-for-woocommerce-payment-token'] ) {
+        $token_id = wc_clean( $_POST['wc-nmi-for-woocommerce-payment-token'] );
         $token = WC_Payment_Tokens::get( $token_id );
 
         // Validate the token's user ID
@@ -902,7 +904,7 @@ if (is_string($payment_3ds)) {
 }
 
 
-		if ( isset( $_POST['wc-woonmi-new-payment-method'] ) && count( $tokens ) == 0 ) {
+		if ( isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && count( $tokens ) == 0 ) {
     // Set arguments for the customer vault
     $woonmi_args['customer_vault'] = 'add_customer';
 
@@ -913,7 +915,7 @@ if (is_string($payment_3ds)) {
         // Sanitize and escape data before logging
         $safe_order_id = esc_html( $order_id );
         $safe_token_count = intval( count( $tokens ) );
-        $safe_payment_method = sanitize_text_field( $_POST['wc-woonmi-new-payment-method'] );
+        $safe_payment_method = sanitize_text_field( $_POST['wc-nmi-for-woocommerce-new-payment-method'] );
 
         // Construct a safe log message
         $log_message = sprintf(
@@ -926,7 +928,7 @@ if (is_string($payment_3ds)) {
         // Add the log entry
         $this->log->add( 'woonmi', $log_message );
     }
-} elseif ( isset( $_POST['wc-woonmi-new-payment-method'] ) && isset( $_POST['wc-woonmi-payment-token'] ) && 'new' == $_POST['wc-woonmi-payment-token'] && count( $tokens ) > 0 ) {
+} elseif ( isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && 'new' == $_POST['wc-nmi-for-woocommerce-payment-token'] && count( $tokens ) > 0 ) {
 			$token = WC_Payment_Tokens::get( get_user_meta( get_current_user_id(), 'nmi_cc_token_id', true ) );
 
 			$woonmi_args['customer_vault']    = 'update_customer';
@@ -938,7 +940,7 @@ if (is_string($payment_3ds)) {
     // Sanitize and escape the data
     $safe_order_id = esc_html( $order_id );
     $safe_token_id = sanitize_text_field( $token->get_id() );
-    $safe_payment_method = sanitize_text_field( $_POST['wc-woonmi-new-payment-method'] );
+    $safe_payment_method = sanitize_text_field( $_POST['wc-nmi-for-woocommerce-new-payment-method'] );
 
     // Construct a safe log message
     $log_message = sprintf(
@@ -952,8 +954,8 @@ if (is_string($payment_3ds)) {
     $this->log->add( 'woonmi', $log_message );
 }
 
-		} elseif ( isset( $_POST['wc-woonmi-payment-token'] ) && 'new' != $_POST['wc-woonmi-payment-token'] ) {
-			$token_id                         = wc_clean( $_POST['wc-woonmi-payment-token'] );
+		} elseif ( isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && 'new' != $_POST['wc-nmi-for-woocommerce-payment-token'] ) {
+			$token_id                         = wc_clean( $_POST['wc-nmi-for-woocommerce-payment-token'] );
 			$token                            = WC_Payment_Tokens::get( $token_id );
 			$woonmi_args['customer_vault']    = 'update_customer';
 			$woonmi_args['customer_vault_id'] = $token->get_token();
@@ -962,7 +964,7 @@ if (is_string($payment_3ds)) {
     // Sanitize and escape the data
     $safe_order_id = esc_html( $order_id );
     $safe_token_id = sanitize_text_field( $token_id );
-    $safe_payment_method = sanitize_text_field( $_POST['wc-woonmi-new-payment-method'] );
+    $safe_payment_method = sanitize_text_field( $_POST['wc-nmi-for-woocommerce-new-payment-method'] );
 
     // Construct a safe log message
     $log_message = sprintf(
@@ -1555,7 +1557,7 @@ if (is_string($payment_3ds)) {
 					update_post_meta( $order_id, 'NMI Response', $text );
 				}
 
-				if ( isset( $response['customer_vault_id'] ) && isset( $_POST['wc-woonmi-new-payment-method'] ) && isset( $_POST['wc-woonmi-payment-token'] ) && $_POST['wc-woonmi-payment-token'] == 'new' && count( $tokens ) == 0 ) {
+				if ( isset( $response['customer_vault_id'] ) && isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && $_POST['wc-nmi-for-woocommerce-payment-token'] == 'new' && count( $tokens ) == 0 ) {
 					// Build the token
 					$token = new WC_Payment_Token_CC();
 					$token->set_token( $response['customer_vault_id'] ); // Token comes from payment processor
@@ -1584,7 +1586,7 @@ if (is_string($payment_3ds)) {
 						) );
 					}
 
-				} elseif ( isset( $response['customer_vault_id'] ) && isset( $_POST['wc-woonmi-new-payment-method'] ) && isset( $_POST['wc-woonmi-payment-token'] ) && $_POST['wc-woonmi-payment-token'] == 'new'  && count( $tokens ) > 0 ) {
+				} elseif ( isset( $response['customer_vault_id'] ) && isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && $_POST['wc-nmi-for-woocommerce-payment-token'] == 'new'  && count( $tokens ) > 0 ) {
 					$token_id = get_user_meta( get_current_user_id(), 'nmi_cc_token_id', true );
 					$token    = WC_Payment_Tokens::get( $token_id );
 					$token->set_token( $response['customer_vault_id'] ); // Token comes from payment processor

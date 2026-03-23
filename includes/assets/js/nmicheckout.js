@@ -3,7 +3,7 @@ jQuery(document).ready(function($) {
     //var checkout_form = jQuery('form.checkout');
 
     
-    jQuery('#wc-woonmi-cc-form').css('display', 'none');
+    jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'none');
     
 	var checkout_form = jQuery("form.checkout, form#order_review, form#add_payment_method");
 
@@ -82,7 +82,7 @@ jQuery(document).ready(function($) {
                         submit_error( '<div class="woocommerce-error" role="alert">Message: '+message +'</div>' );
                         jQuery.unblockUI();
                         CollectJS.closePaymentRequest();
-                        jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                        jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
                     }
                     console.log(message);
                 },
@@ -110,7 +110,7 @@ jQuery(document).ready(function($) {
     
                     }
 
-                    jQuery('#wc-woonmi-cc-form').css('display', 'none');
+                    jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'none');
 
                     if( nmi_info.public_key != '' ){
 
@@ -141,7 +141,7 @@ jQuery(document).ready(function($) {
                             threeDSecureInterface.start('#nmi-3ds');
                             threeDSecureInterface.on('challenge', function(e) {
                                 console.log('Challenged inline');
-                                jQuery('#wc-woonmi-cc-form').css('display', 'none');
+                                jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'none');
                                 jQuery.unblockUI();
                             });
 
@@ -176,7 +176,7 @@ jQuery(document).ready(function($) {
 
                         threeDSecureInterface.on('_debug', function(e) {
                             console.log('debug');
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
                             jQuery('#place_order'). attr('disabled', false);
 
@@ -186,7 +186,7 @@ jQuery(document).ready(function($) {
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
                             jQuery.unblockUI();
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
 
                         });
@@ -204,14 +204,14 @@ jQuery(document).ready(function($) {
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
                             jQuery.unblockUI();
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
                         });
 
                         threeDSecureInterface.on('failure', function(e) {
                             console.log('failure');
 
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
                             jQuery('#place_order'). attr('disabled', false);
 
@@ -221,7 +221,7 @@ jQuery(document).ready(function($) {
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
                             jQuery.unblockUI();
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
                         });
 
 
@@ -233,7 +233,7 @@ jQuery(document).ready(function($) {
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
                             jQuery.unblockUI();
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
                         });
 
 
@@ -254,7 +254,7 @@ jQuery(document).ready(function($) {
                         jQuery('.woonmi_payment_token').remove();
                         jQuery('.woonmi_payment_3ds').remove();
                         jQuery.unblockUI();
-                        jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                        jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
 
 
@@ -325,7 +325,7 @@ jQuery(document).ready(function($) {
                         submit_error( '<div class="woocommerce-error" role="alert">Message: '+message +'</div>' );
                         jQuery.unblockUI();
                         CollectJS.closePaymentRequest();
-                        jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                        jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
                     }
                     console.log(message);
                 },
@@ -353,7 +353,7 @@ jQuery(document).ready(function($) {
     
                     }
 
-                    jQuery('#wc-woonmi-cc-form').css('display', 'none');
+                    jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'none');
 
                     if( nmi_info.public_key != '' ){
 
@@ -384,7 +384,7 @@ jQuery(document).ready(function($) {
                             threeDSecureInterface.start('#nmi-3ds');
                             threeDSecureInterface.on('challenge', function(e) {
                                 console.log('Challenged inline');
-                                jQuery('#wc-woonmi-cc-form').css('display', 'none');
+                                jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'none');
                                 jQuery.unblockUI();
                             });
 
@@ -419,7 +419,7 @@ jQuery(document).ready(function($) {
 
                         threeDSecureInterface.on('_debug', function(e) {
                             console.log('debug');
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
                             jQuery('#place_order'). attr('disabled', false);
 
@@ -429,7 +429,7 @@ jQuery(document).ready(function($) {
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
                             jQuery.unblockUI();
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
 
                         });
@@ -447,14 +447,14 @@ jQuery(document).ready(function($) {
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
                             jQuery.unblockUI();
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
                         });
 
                         threeDSecureInterface.on('failure', function(e) {
                             console.log('failure');
 
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
                             jQuery('#place_order'). attr('disabled', false);
 
@@ -464,7 +464,7 @@ jQuery(document).ready(function($) {
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
                             jQuery.unblockUI();
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
                         });
 
 
@@ -476,7 +476,7 @@ jQuery(document).ready(function($) {
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
                             jQuery.unblockUI();
-                            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
                         });
 
 
@@ -497,7 +497,7 @@ jQuery(document).ready(function($) {
                         jQuery('.woonmi_payment_token').remove();
                         jQuery('.woonmi_payment_3ds').remove();
                         jQuery.unblockUI();
-                        jQuery('#wc-woonmi-cc-form').css('display', 'block');
+                        jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
 
 
@@ -518,28 +518,28 @@ jQuery(document).ready(function($) {
     jQuery( document.body ).on( 'updated_checkout', function() {
         console.log('updated_checkout');
         trigger_nmi_checkout(nmi_info);
-        jQuery('#wc-woonmi-cc-form').css('display', 'block');
+        jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
     } );
 
     jQuery( document.body ).on( 'payment_method_selected', function() {
         console.log('payment_method_selected');
         trigger_nmi_checkout(nmi_info);
-        jQuery('#wc-woonmi-cc-form').css('display', 'block');
+        jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
     } );
 
-    jQuery( 'form.woocommerce-checkout' ).on( 'click change', 'input[name="wc-woonmi-payment-token"]', function() {
-        if ( jQuery( '#payment_method_woonmi' ).is( ':checked' ) && ( ! jQuery( 'input[name="wc-woonmi-payment-token"]:checked' ).length || 'new' === jQuery( 'input[name="wc-woonmi-payment-token"]:checked' ).val() ) && ! jQuery( '#nmi-card-number-element' ).children().length ) {
-            console.log('wc-woonmi-payment-token-new');
+    jQuery( 'form.woocommerce-checkout' ).on( 'click change', 'input[name="wc-nmi-for-woocommerce-payment-token"]', function() {
+        if ( jQuery( '#payment_method_nmi-for-woocommerce' ).is( ':checked' ) && ( ! jQuery( 'input[name="wc-nmi-for-woocommerce-payment-token"]:checked' ).length || 'new' === jQuery( 'input[name="wc-nmi-for-woocommerce-payment-token"]:checked' ).val() ) && ! jQuery( '#nmi-card-number-element' ).children().length ) {
+            console.log('wc-nmi-for-woocommerce-payment-token-new');
             trigger_nmi_checkout(nmi_info);
-            jQuery('#wc-woonmi-cc-form').css('display', 'block');
+            jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
         }
     } );
 
 
 
-	jQuery('form.checkout').on('checkout_place_order_woonmi', function( e ) { 
-        console.log('checkout_place_order_woonmi');
+	jQuery('form.checkout').on('checkout_place_order_nmi-for-woocommerce', function( e ) { 
+        console.log('checkout_place_order_nmi-for-woocommerce');
 		return woonmi_process_card();
 	});	
 
@@ -556,11 +556,11 @@ jQuery(document).ready(function($) {
 	function woonmi_process_card() {
 
 
-		if ( jQuery('#payment_method_woonmi').is(':checked') &&  jQuery( 'input.woonmi_payment_token' ).length == 0 &&  jQuery( 'input.woonmi_payment_3ds' ).length == 0 ) {
+		if ( jQuery('#payment_method_nmi-for-woocommerce').is(':checked') &&  jQuery( 'input.woonmi_payment_token' ).length == 0 &&  jQuery( 'input.woonmi_payment_3ds' ).length == 0 ) {
 
             console.log('submit');
 
-            if( !isNaN(jQuery("input[name='wc-woonmi-payment-token']:checked").val()) ){
+            if( !isNaN(jQuery("input[name='wc-nmi-for-woocommerce-payment-token']:checked").val()) ){
 
                 console.log('Vault Card Checkout');
                                     

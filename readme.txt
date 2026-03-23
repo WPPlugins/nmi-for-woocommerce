@@ -6,7 +6,7 @@ Author URI: https://wpclubz.com
 Requires at least: 5.0 
 Tested up to: 6.9
 Requires PHP: 5.6  
-Stable tag: 1.0.1  
+Stable tag: 1.0.2  
 License: GPLv3  
 License URI: [GPLv3 License](https://www.gnu.org/licenses/gpl-3.0.html)
 
@@ -99,6 +99,13 @@ This plugin integrates with several third-party services to process payments and
 == Changelog ==
 
 
+
+= 1.0.2 =
+* Fixed "Nonce Value Missing" error on checkout
+* Fixed JavaScript event and selector mismatches preventing Collect.js tokenization
+* Fixed saved card token field name references to match gateway ID
+* Added nonce security field to the payment form
+* Guarded eCheck gateway registration when class is not loaded
 
 = 1.0.1 = 
 * Integrated Freemius SDK

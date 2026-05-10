@@ -618,7 +618,7 @@ public function payment_scripts() {
             'woo-nmi-js',
             $this->force_ssl( plugins_url( '/assets/js/nmicheckout.js', __FILE__ ) ),
             array( 'jquery', 'jquery-blockui' ),
-            '1.1',
+            '1.2',
             true
         );
         
@@ -633,10 +633,10 @@ public function payment_scripts() {
             'inline_card'   => $this->inline_card_fields,
         ) );
 
-        // Register and enqueue the local Gateway.js script
+        // Gateway.js / Collect.js must load from NMI CDN (see NMI docs; bundled files were invalid).
         wp_register_script(
             'nmi-gateway-js',
-            $this->force_ssl( plugins_url( '/assets/js/Gateway.js', __FILE__ ) ),
+            NMI_WOOCOMMERCE_GATEWAY_JS_URL,
             array(),
             null,
             true
@@ -644,7 +644,7 @@ public function payment_scripts() {
 
         wp_register_script(
             'nmi-collect-js',
-            $this->force_ssl( plugins_url( '/assets/js/Collect.js', __FILE__ ) ),
+            NMI_WOOCOMMERCE_COLLECT_JS_URL,
             array(),
             null,
             true
@@ -826,64 +826,22 @@ public function payment_scripts() {
 
 		$order = new WC_Order( $order_id );
 
-		// Sanitize and validate the input for payment token
-$payment_token = filter_input(INPUT_POST, 'woonmi_payment_token', FILTER_SANITIZE_STRING);
+		// Collect.js posts JSON; use $_POST + wp_unslash (filter_input often fails under PHP-FPM / WordPress).
+		$nmi_collect_json = null;
+		if ( ! empty( $_POST['woonmi_payment_token'] ) ) {
+			$nmi_collect_json = json_decode( wp_unslash( $_POST['woonmi_payment_token'] ) );
+			if ( json_last_error() !== JSON_ERROR_NONE ) {
+				$nmi_collect_json = null;
+			}
+		}
 
-// Check if the input is a valid JSON string
-if (is_string($payment_token)) {
-    $decoded_token = json_decode($payment_token, true);
-
-    if (json_last_error() === JSON_ERROR_NONE) {
-        $token = $decoded_token;
-    } else {
-        // Handle JSON error
-        error_log(
-            sprintf(
-                __( 'JSON decoding error for payment token: %s', 'nmi-for-woocommerce' ),
-                json_last_error_msg()
-            )
-        );
-        $token = null; // or handle the error accordingly
-    }
-} else {
-    // Handle invalid input
-    error_log(
-        __( 'Invalid JSON input detected for payment token.', 'nmi-for-woocommerce' )
-    );
-    $token = null; // or handle the error accordingly
-}
-
-// Sanitize and validate the input for 3DS token
-$payment_3ds = filter_input(INPUT_POST, 'woonmi_payment_3ds', FILTER_SANITIZE_STRING);
-
-// Check if the input is a valid JSON string
-if (is_string($payment_3ds)) {
-    $decoded_3ds = json_decode($payment_3ds, true);
-
-    if (json_last_error() === JSON_ERROR_NONE) {
-        $tds = $decoded_3ds;
-    } else {
-        // Handle JSON error
-        error_log(
-            sprintf(
-                __( 'JSON decoding error for 3DS token: %s', 'nmi-for-woocommerce' ),
-                json_last_error_msg()
-            )
-        );
-        $tds = null; // or handle the error accordingly
-    }
-} else {
-    // Handle invalid input
-    error_log(
-        __( 'Invalid JSON input detected for 3DS token.', 'nmi-for-woocommerce' )
-    );
-    $tds = null; // or handle the error accordingly
-}
-
-
-		$last_four_digits = substr( $token->card->number, -4 );
-		$ccexp_expiry = $token->card->exp;
-		$cardtype =  $token->card->type;
+		$tds = null;
+		if ( ! empty( $_POST['woonmi_payment_3ds'] ) ) {
+			$tds = json_decode( wp_unslash( $_POST['woonmi_payment_3ds'] ) );
+			if ( json_last_error() !== JSON_ERROR_NONE ) {
+				$tds = null;
+			}
+		}
 
 		$provider = $this->provider;
 
@@ -911,7 +869,7 @@ if (is_string($payment_3ds)) {
     $woonmi_args['customer_vault'] = 'add_customer';
 
     // Sanitize and set the payment token
-    $woonmi_args['payment_token'] = sanitize_text_field( $token->token );
+    $woonmi_args['payment_token'] = sanitize_text_field( $nmi_collect_json->token );
 
     if ( $this->debug === 'yes' ) {
         // Sanitize and escape data before logging
@@ -931,17 +889,17 @@ if (is_string($payment_3ds)) {
         $this->log->add( 'woonmi', $log_message );
     }
 } elseif ( isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && 'new' == $_POST['wc-nmi-for-woocommerce-payment-token'] && count( $tokens ) > 0 ) {
-			$token = WC_Payment_Tokens::get( get_user_meta( get_current_user_id(), 'nmi_cc_token_id', true ) );
+			$wc_token = WC_Payment_Tokens::get( get_user_meta( get_current_user_id(), 'nmi_cc_token_id', true ) );
 
 			$woonmi_args['customer_vault']    = 'update_customer';
-			$woonmi_args['customer_vault_id'] = $token->get_token();
+			$woonmi_args['customer_vault_id'] = $wc_token->get_token();
 
-			$woonmi_args['payment_token']       = $token->token;
+			$woonmi_args['payment_token']       = $wc_token->get_token();
 
 			if ( $this->debug === 'yes' ) {
     // Sanitize and escape the data
     $safe_order_id = esc_html( $order_id );
-    $safe_token_id = sanitize_text_field( $token->get_id() );
+    $safe_token_id = sanitize_text_field( $wc_token->get_id() );
     $safe_payment_method = sanitize_text_field( $_POST['wc-nmi-for-woocommerce-new-payment-method'] );
 
     // Construct a safe log message
@@ -957,10 +915,10 @@ if (is_string($payment_3ds)) {
 }
 
 		} elseif ( isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && 'new' != $_POST['wc-nmi-for-woocommerce-payment-token'] ) {
-			$token_id                         = wc_clean( $_POST['wc-nmi-for-woocommerce-payment-token'] );
-			$token                            = WC_Payment_Tokens::get( $token_id );
+			$token_id                         = wc_clean( wp_unslash( $_POST['wc-nmi-for-woocommerce-payment-token'] ) );
+			$wc_token                         = WC_Payment_Tokens::get( $token_id );
 			$woonmi_args['customer_vault']    = 'update_customer';
-			$woonmi_args['customer_vault_id'] = $token->get_token();
+			$woonmi_args['customer_vault_id'] = $wc_token->get_token();
 
 			if ( $this->debug === 'yes' ) {
     // Sanitize and escape the data
@@ -982,7 +940,7 @@ if (is_string($payment_3ds)) {
 
 		} else {
 
-			$woonmi_args['payment_token']       = $token->token;
+			$woonmi_args['payment_token'] = sanitize_text_field( $nmi_collect_json->token );
 
 			if ( $this->debug === 'yes' ) {
     // Sanitize and escape the data
@@ -998,6 +956,25 @@ if (is_string($payment_3ds)) {
     $this->log->add( 'woonmi', $log_message );
 }
 
+		}
+
+		$last_four_digits = '';
+		$ccexp_expiry     = '';
+		$cardtype         = '';
+
+		if ( isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && 'new' !== $_POST['wc-nmi-for-woocommerce-payment-token'] ) {
+			$wc_pd_token = WC_Payment_Tokens::get( wc_clean( wp_unslash( $_POST['wc-nmi-for-woocommerce-payment-token'] ) ) );
+			if ( $wc_pd_token && (int) $wc_pd_token->get_user_id() === (int) get_current_user_id() ) {
+				$last_four_digits = $wc_pd_token->get_last4();
+				$exp_month        = str_pad( (string) $wc_pd_token->get_expiry_month(), 2, '0', STR_PAD_LEFT );
+				$exp_year         = substr( (string) $wc_pd_token->get_expiry_year(), -2 );
+				$ccexp_expiry     = $exp_month . $exp_year;
+				$cardtype         = $wc_pd_token->get_card_type();
+			}
+		} elseif ( $nmi_collect_json && isset( $nmi_collect_json->card ) ) {
+			$last_four_digits = substr( $nmi_collect_json->card->number, -4 );
+			$ccexp_expiry     = $nmi_collect_json->card->exp;
+			$cardtype         = $nmi_collect_json->card->type;
 		}
 
 		if ( $this->receipt ) {

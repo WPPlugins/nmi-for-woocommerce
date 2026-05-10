@@ -6,7 +6,7 @@ Author URI: https://wpclubz.com
 Requires at least: 5.0 
 Tested up to: 6.9
 Requires PHP: 5.6  
-Stable tag: 1.0.3  
+Stable tag: 1.0.4  
 License: GPLv3  
 License URI: [GPLv3 License](https://www.gnu.org/licenses/gpl-3.0.html)
 
@@ -99,6 +99,14 @@ This plugin integrates with several third-party services to process payments and
 == Changelog ==
 
 
+
+= 1.0.4 =
+* Load Gateway.js and Collect.js from NMI official CDN URLs (fixes JavaScript syntax errors from corrupted bundled vendor files; aligns with NMI documentation)
+* Added WooCommerce Checkout Block support (registerPaymentMethod + Collect.js / 3DS via Store API)
+* Fixed "Payment Token not received" by reading POST with wp_unslash instead of filter_input (PHP/WP compatibility)
+* Fixed payment token hidden inputs: use jQuery .val() so JSON is not corrupted in HTML attributes
+* Fixed process_payment: decode Collect.js JSON as object; derive card display fields after vault branch (saved cards no longer hit NMI card object first)
+* Inline card field mode shows a clear message in block checkout (use classic checkout or disable inline fields)
 
 = 1.0.3 =
 * Added High-Performance Order Storage (HPOS) compatibility declaration

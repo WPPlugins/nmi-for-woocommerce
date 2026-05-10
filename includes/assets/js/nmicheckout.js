@@ -7,6 +7,23 @@ jQuery(document).ready(function($) {
     
 	var checkout_form = jQuery("form.checkout, form#order_review, form#add_payment_method");
 
+    /**
+     * Append token fields without breaking JSON (do not build HTML with JSON in attribute strings).
+     */
+    function woonmi_append_payment_token_inputs( $form, tokenResponse, threeDSResponse ) {
+        jQuery( '.woonmi_payment_token, .woonmi_payment_3ds' ).remove();
+        var jsonToken = typeof tokenResponse === 'string' ? tokenResponse : JSON.stringify( tokenResponse );
+        var $t = jQuery( '<input type="hidden" class="woonmi_payment_token" name="woonmi_payment_token" />' );
+        $t.val( jsonToken );
+        $form.append( $t );
+        if ( typeof threeDSResponse !== 'undefined' && threeDSResponse !== null ) {
+            var json3ds = typeof threeDSResponse === 'string' ? threeDSResponse : JSON.stringify( threeDSResponse );
+            var $d = jQuery( '<input type="hidden" class="woonmi_payment_3ds" name="woonmi_payment_3ds" />' );
+            $d.val( json3ds );
+            $form.append( $d );
+        }
+    }
+
     function submit_error( error_message ) {
         $( '.woocommerce-NoticeGroup-checkout, .woocommerce-error, .woocommerce-message' ).remove();
         checkout_form.prepend( '<div class="woocommerce-NoticeGroup woocommerce-NoticeGroup-checkout">' + error_message + '</div>' ); // eslint-disable-line max-len
@@ -196,13 +213,13 @@ jQuery(document).ready(function($) {
                             
                             console.log('3DS Complete');
 
-                            checkout_form.append("<input type='text' class='woonmi_payment_token' name='woonmi_payment_token' value='" + JSON.stringify(response) + "'/>");
-                            checkout_form.append("<input type='text' class='woonmi_payment_3ds' name='woonmi_payment_3ds' value='" + JSON.stringify(e) + "'/>");
-                            
+                            woonmi_append_payment_token_inputs( checkout_form, response, e );
                             threeDSecureInterface.unmount();
-                            checkout_form.submit();
-                            jQuery('.woonmi_payment_token').remove();
-                            jQuery('.woonmi_payment_3ds').remove();
+                            if ( checkout_form[0] ) {
+                                checkout_form[0].submit();
+                            } else {
+                                checkout_form.submit();
+                            }
                             jQuery.unblockUI();
                             jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
@@ -249,10 +266,12 @@ jQuery(document).ready(function($) {
                 
                         console.log(response);
 
-                        checkout_form.append("<input type='text' class='woonmi_payment_token' name='woonmi_payment_token' value='" + JSON.stringify(response) + "'/>");
-                        checkout_form.submit();
-                        jQuery('.woonmi_payment_token').remove();
-                        jQuery('.woonmi_payment_3ds').remove();
+                        woonmi_append_payment_token_inputs( checkout_form, response, null );
+                        if ( checkout_form[0] ) {
+                            checkout_form[0].submit();
+                        } else {
+                            checkout_form.submit();
+                        }
                         jQuery.unblockUI();
                         jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
@@ -439,13 +458,13 @@ jQuery(document).ready(function($) {
                             
                             console.log('3DS Complete');
 
-                            checkout_form.append("<input type='text' class='woonmi_payment_token' name='woonmi_payment_token' value='" + JSON.stringify(response) + "'/>");
-                            checkout_form.append("<input type='text' class='woonmi_payment_3ds' name='woonmi_payment_3ds' value='" + JSON.stringify(e) + "'/>");
-                            
+                            woonmi_append_payment_token_inputs( checkout_form, response, e );
                             threeDSecureInterface.unmount();
-                            checkout_form.submit();
-                            jQuery('.woonmi_payment_token').remove();
-                            jQuery('.woonmi_payment_3ds').remove();
+                            if ( checkout_form[0] ) {
+                                checkout_form[0].submit();
+                            } else {
+                                checkout_form.submit();
+                            }
                             jQuery.unblockUI();
                             jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 
@@ -492,10 +511,12 @@ jQuery(document).ready(function($) {
                 
                         console.log(response);
 
-                        checkout_form.append("<input type='text' class='woonmi_payment_token' name='woonmi_payment_token' value='" + JSON.stringify(response) + "'/>");
-                        checkout_form.submit();
-                        jQuery('.woonmi_payment_token').remove();
-                        jQuery('.woonmi_payment_3ds').remove();
+                        woonmi_append_payment_token_inputs( checkout_form, response, null );
+                        if ( checkout_form[0] ) {
+                            checkout_form[0].submit();
+                        } else {
+                            checkout_form.submit();
+                        }
                         jQuery.unblockUI();
                         jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
 

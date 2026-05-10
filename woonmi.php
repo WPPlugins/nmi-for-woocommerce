@@ -3,7 +3,7 @@
 * Plugin Name: NMI for WooCommerce
 * Plugin URI: http://www.wpclubz.com
 * Description: Accept payments seamlessly with NMI for WooCommerce plugin (Network Merchants Inc Gateway).
-* Version: 1.0.3
+* Version: 1.0.4
 * Author: NMI for WooCommerce
 * Author URI: https://profiles.wordpress.org/wpclubz/
 * Domain Path: /languages
@@ -20,6 +20,17 @@
  // Ensure WordPress environment is loaded
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+/**
+ * Official NMI script URLs (must load from the gateway per NMI documentation).
+ * Bundled copies under includes/assets/js were corrupted and must not be used.
+ */
+if ( ! defined( 'NMI_WOOCOMMERCE_GATEWAY_JS_URL' ) ) {
+	define( 'NMI_WOOCOMMERCE_GATEWAY_JS_URL', 'https://secure.networkmerchants.com/js/v1/Gateway.js' );
+}
+if ( ! defined( 'NMI_WOOCOMMERCE_COLLECT_JS_URL' ) ) {
+	define( 'NMI_WOOCOMMERCE_COLLECT_JS_URL', 'https://secure.nmi.com/token/Collect.js' );
 }
 
 
@@ -67,6 +78,18 @@ if ( ! function_exists( 'nfw_fs' ) ) {
 add_action( 'before_woocommerce_init', function() {
 	if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
 		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+	}
+} );
+
+add_action( 'woocommerce_blocks_loaded', function() {
+	if ( class_exists( \Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType::class ) ) {
+		require_once __DIR__ . '/includes/class-wc-nmi-blocks-payment-method.php';
+		add_action(
+			'woocommerce_blocks_payment_method_type_registration',
+			function ( $payment_method_registry ) {
+				$payment_method_registry->register( new WC_NMI_Blocks_Payment_Method() );
+			}
+		);
 	}
 } );
 

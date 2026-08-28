@@ -24,13 +24,9 @@ function woonswpclubz_woonmi_echeck_payment_token_deleted($token_id, $token)
         $woonmi_echeck_args['customer_vault'] = 'delete_customer';
         $woonmi_echeck_args['customer_vault_id'] = $token->get_token();
 
-        $name_value_pairs = array();
-        foreach ($woonmi_echeck_args as $key => $value) {
-            $name_value_pairs[] = $key.'='.urlencode($value);
-        }
-        $gateway_values = implode('&', $name_value_pairs);
+        $gateway_values = http_build_query( $woonmi_echeck_args );
 
-        $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => false, 'timeout' => 60));
+        $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => true, 'timeout' => 60));
 
         if (!is_wp_error($response) && $response['response']['code'] >= 200 && $response['response']['code'] < 300) {
             parse_str($response['body'], $response);
@@ -38,19 +34,14 @@ function woonswpclubz_woonmi_echeck_payment_token_deleted($token_id, $token)
             } else {
                 if (strpos($response['responsetext'], 'Invalid Customer Vault Id') !== false) {
                 } else {
-                    wc_add_notice(sprintf(__('Deleting card failed. %1$s-%2$s', 'nmi-for-woocommerce'), $response['response_code'], $response['responsetext']), $notice_type = 'error');
+                    /* translators: 1: NMI response code, 2: NMI response text */
+                    wc_add_notice(sprintf(__('Deleting card failed. %1$s-%2$s', 'nmi-for-woocommerce'), esc_html($response['response_code']), esc_html($response['responsetext'])), 'error');
 
                     return;
                 }
             }
         } else {
-          wc_add_notice(
-			sprintf(
-			__( 'There was an error processing your request. %s', 'nmi-for-woocommerce' ),
-			print_r($response, true)
-			),
-			'error'
-			);
+          wc_add_notice( __( 'There was an error processing your request.', 'nmi-for-woocommerce' ), 'error' );
 
             return;
         }
@@ -59,6 +50,55 @@ function woonswpclubz_woonmi_echeck_payment_token_deleted($token_id, $token)
 
 class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
 {
+    /**
+     * Gateway endpoint URLs, one per supported NMI reseller.
+     *
+     * Declared explicitly: creating them on the fly is deprecated as of PHP 8.2.
+     *
+     * @var string
+     */
+    public $nmi;
+    public $alphacard;
+    public $llms;
+    public $powerpay;
+    public $sbg;
+    public $mgg;
+    public $durango;
+    public $tnbci;
+    public $payscape;
+    public $paylinedata;
+    public $inspire;
+    public $safesave;
+    public $tranzcrypt;
+    public $planetauth;
+    public $cyogate;
+    public $fluidpay;
+    public $glacierpay;
+
+    /**
+     * Gateway settings and runtime state.
+     *
+     * @var mixed
+     */
+    public $security_key;
+    public $descriptor;
+    public $descriptor_url;
+    public $processor_id;
+    public $dup_seconds;
+    public $provider;
+    public $transtype;
+    public $saved_cards;
+    public $receipt;
+    public $send_details;
+    public $debug;
+
+    /**
+     * Logger instance, only set when the Debug log option is enabled.
+     *
+     * @var WC_Logger|null
+     */
+    public $log;
+
     public function __construct()
     {
         global $woocommerce;
@@ -161,17 +201,13 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
         $woonmi_echeck_args['recurring'] = 'delete_subscription';
         $woonmi_echeck_args['subscription_id'] = $profile_id;
 
-        $name_value_pairs = array();
-        foreach ($woonmi_echeck_args as $key => $value) {
-            $name_value_pairs[] = $key.'='.urlencode($value);
-        }
-        $gateway_values = implode('&', $name_value_pairs);
+        $gateway_values = http_build_query( $woonmi_echeck_args );
 
         $provider = $this->provider;
 
         $nmi_adr = $this->$provider.'?';
 
-        $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => false, 'timeout' => 60));
+        $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => true, 'timeout' => 60));
 
         if (!is_wp_error($response) && $response['response']['code'] >= 200 && $response['response']['code'] < 300) {
             parse_str($response['body'], $response);
@@ -376,6 +412,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
         'type' => 'checkbox',
         'label' => __('Enable logging', 'nmi-for-woocommerce'),
         'default' => 'no',
+        /* translators: %s: path to the WooCommerce log file */
         'description' => sprintf(__('Log NMI requests, inside %s', 'nmi-for-woocommerce'), '<code>'.WC_Log_Handler_File::get_log_file_path('woonmi_echeck').'</code>'),
       ),
     );
@@ -432,6 +469,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             $this->tokenization_script();
             $this->saved_payment_methods();
         }
+        wp_nonce_field('wc_woonmi_echeck_action', 'wc_woonmi_echeck_nonce');
         wp_enqueue_script('wc-credit-card-form');
         //$this->form();
         echo '
@@ -472,10 +510,17 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
 
     public function validate_fields()
     {
+        $nonce = isset($_POST['wc_woonmi_echeck_nonce']) ? sanitize_text_field(wp_unslash($_POST['wc_woonmi_echeck_nonce'])) : '';
+        if (!wp_verify_nonce($nonce, 'wc_woonmi_echeck_action')) {
+            wc_add_notice(__('Nonce verification failed. Please refresh the page and try again.', 'nmi-for-woocommerce'), 'error');
+
+            return;
+        }
+
         global $woocommerce;
 
         if (isset($_POST['wc-woonmi_echeck-payment-token']) && 'new' !== $_POST['wc-woonmi_echeck-payment-token']) {
-            $token_id = wc_clean($_POST['wc-woonmi_echeck-payment-token']);
+            $token_id = sanitize_text_field(wp_unslash($_POST['wc-woonmi_echeck-payment-token']));
             $token = WC_Payment_Tokens::get($token_id);
             if ($token->get_user_id() !== get_current_user_id()) {
                 // Optionally display a notice with `wc_add_notice`
@@ -501,17 +546,24 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
      **/
     public function process_payment($order_id)
     {
+        $nonce = isset($_POST['wc_woonmi_echeck_nonce']) ? sanitize_text_field(wp_unslash($_POST['wc_woonmi_echeck_nonce'])) : '';
+        if (!wp_verify_nonce($nonce, 'wc_woonmi_echeck_action')) {
+            wc_add_notice(__('Nonce verification failed. Please refresh the page and try again.', 'nmi-for-woocommerce'), 'error');
+
+            return array('result' => 'failure');
+        }
+
         global $woocommerce;
 
         $order = new WC_Order($order_id);
 
         $provider = $this->provider;
 
-		$checkname = isset($_POST['woonmi-account-name']) ? sanitize_text_field($_POST['woonmi-account-name']) : '';
-		$checkaba = isset($_POST['woonmi-routing-number']) ? sanitize_text_field($_POST['woonmi-routing-number']) : '';
-		$checkaccount = isset($_POST['woonmi-account-number']) ? sanitize_text_field($_POST['woonmi-account-number']) : '';
-		$account_holder_type = isset($_POST['woonmi-holder-type']) ? sanitize_text_field($_POST['woonmi-holder-type']) : '';
-		$account_type = isset($_POST['woonmi-account-type']) ? sanitize_text_field($_POST['woonmi-account-type']) : '';
+		$checkname = isset($_POST['woonmi-account-name']) ? sanitize_text_field(wp_unslash($_POST['woonmi-account-name'])) : '';
+		$checkaba = isset($_POST['woonmi-routing-number']) ? sanitize_text_field(wp_unslash($_POST['woonmi-routing-number'])) : '';
+		$checkaccount = isset($_POST['woonmi-account-number']) ? sanitize_text_field(wp_unslash($_POST['woonmi-account-number'])) : '';
+		$account_holder_type = isset($_POST['woonmi-holder-type']) ? sanitize_text_field(wp_unslash($_POST['woonmi-holder-type'])) : '';
+		$account_type = isset($_POST['woonmi-account-type']) ? sanitize_text_field(wp_unslash($_POST['woonmi-account-type'])) : '';
 
 
         $nmi_adr = $this->$provider.'?';
@@ -538,7 +590,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             if ($this->debug == 'yes') {
 				$order_id_sanitized = sanitize_text_field($order_id);
 				$token_count_sanitized = intval(count($tokens)); // Ensures token count is an integer
-				$payment_method_param = isset($_POST['wc-woonmi_echeck-new-payment-method']) ? sanitize_text_field($_POST['wc-woonmi_echeck-new-payment-method']) : '';
+				$payment_method_param = isset($_POST['wc-woonmi_echeck-new-payment-method']) ? sanitize_text_field(wp_unslash($_POST['wc-woonmi_echeck-new-payment-method'])) : '';
 
 				$this->log->add('woonmi_echeck', esc_html($order_id_sanitized) . ' - Token Count: ' . esc_html($token_count_sanitized) . ' Token Param: ' . esc_html($payment_method_param));
 			}
@@ -559,13 +611,13 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             if ($this->debug == 'yes') {
 			$order_id_sanitized = sanitize_text_field($order_id);
 			$token_id_sanitized = sanitize_text_field($token->get_id());
-			$payment_method_param = isset($_POST['wc-woonmi_echeck-new-payment-method']) ? sanitize_text_field($_POST['wc-woonmi_echeck-new-payment-method']) : '';
+			$payment_method_param = isset($_POST['wc-woonmi_echeck-new-payment-method']) ? sanitize_text_field(wp_unslash($_POST['wc-woonmi_echeck-new-payment-method'])) : '';
 
 			$this->log->add('woonmi_echeck', esc_html($order_id_sanitized) . ' - Custom Saved Token : ' . esc_html($token_id_sanitized) . ' Token Param: ' . esc_html($payment_method_param));
 		}
 
         } elseif (isset($_POST['wc-woonmi_echeck-payment-token']) && 'new' !== $_POST['wc-woonmi_echeck-payment-token']) {
-            $token_id = wc_clean($_POST['wc-woonmi_echeck-payment-token']);
+            $token_id = sanitize_text_field(wp_unslash($_POST['wc-woonmi_echeck-payment-token']));
             $token = WC_Payment_Tokens::get($token_id);
             $woonmi_echeck_args['customer_vault'] = 'update_customer';
             $woonmi_echeck_args['customer_vault_id'] = $token->get_token();
@@ -573,7 +625,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             if ($this->debug == 'yes') {
 				$order_id_sanitized = sanitize_text_field($order_id);
 				$token_id_sanitized = sanitize_text_field($token_id);
-				$payment_method_param = isset($_POST['wc-woonmi_echeck-new-payment-method']) ? sanitize_text_field($_POST['wc-woonmi_echeck-new-payment-method']) : '';
+				$payment_method_param = isset($_POST['wc-woonmi_echeck-new-payment-method']) ? sanitize_text_field(wp_unslash($_POST['wc-woonmi_echeck-new-payment-method'])) : '';
 
 				$this->log->add('woonmi_echeck', esc_html($order_id_sanitized) . ' - Token : ' . esc_html($token_id_sanitized) . ' Token Param: ' . esc_html($payment_method_param));
 			}
@@ -605,7 +657,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             if (wcs_order_contains_subscription($order_id) || wcs_is_subscription($order_id)) {
                 $woonmi_echeck_args['type'] = $this->transtype;
                 $woonmi_echeck_args['payment'] = 'check';
-				$woonmi_echeck_args['ipaddress'] = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field($_SERVER['REMOTE_ADDR']) : __('unknown', 'nmi-for-woocommerce');
+				$woonmi_echeck_args['ipaddress'] = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : __('unknown', 'nmi-for-woocommerce');
                 $woonmi_echeck_args['security_key'] = $this->security_key;
                 $woonmi_echeck_args['currency'] = get_woocommerce_currency();
 
@@ -817,7 +869,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             } else {
                 $woonmi_echeck_args['type'] = $this->transtype;
                 $woonmi_echeck_args['payment'] = 'check';
-				$woonmi_echeck_args['ipaddress'] = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field($_SERVER['REMOTE_ADDR']) : __('unknown', 'nmi-for-woocommerce');
+				$woonmi_echeck_args['ipaddress'] = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : __('unknown', 'nmi-for-woocommerce');
                 $woonmi_echeck_args['security_key'] = $this->security_key;
                 $woonmi_echeck_args['currency'] = get_woocommerce_currency();
 
@@ -897,7 +949,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
         } else {
             $woonmi_echeck_args['type'] = $this->transtype;
             $woonmi_echeck_args['payment'] = 'check';
-			$woonmi_echeck_args['ipaddress'] = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field($_SERVER['REMOTE_ADDR']) : __('unknown', 'nmi-for-woocommerce');
+			$woonmi_echeck_args['ipaddress'] = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : __('unknown', 'nmi-for-woocommerce');
             $woonmi_echeck_args['security_key'] = $this->security_key;
             $woonmi_echeck_args['currency'] = get_woocommerce_currency();
 
@@ -984,21 +1036,21 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             }
         }
 
-        if (!empty($_POST['descriptor']) && isset($_POST['descriptor'])) {
-            $woonmi_echeck_args['descriptor'] = $_POST['descriptor'];
+        if (!empty($_POST['descriptor'])) {
+            $woonmi_echeck_args['descriptor'] = sanitize_text_field(wp_unslash($_POST['descriptor']));
         } elseif (!empty($this->descriptor)) {
             $woonmi_echeck_args['descriptor'] = $this->descriptor;
         }
 
-        if ( ! empty( $_POST['descriptor_url'] ) && isset( $_POST['descriptor_url'] ) ) {
-			$woonmi_echeck_args['descriptor_url'] = esc_url_raw( sanitize_text_field( $_POST['descriptor_url'] ) );
+        if ( ! empty( $_POST['descriptor_url'] ) ) {
+			$woonmi_echeck_args['descriptor_url'] = esc_url_raw( sanitize_text_field( wp_unslash( $_POST['descriptor_url'] ) ) );
 		} elseif ( ! empty( $this->descriptor_url ) ) {
 			$woonmi_echeck_args['descriptor_url'] = esc_url_raw( sanitize_text_field( $this->descriptor_url ) );
 		}
 
 
-        if (!empty($_POST['processor_id']) && isset($_POST['processor_id'])) {
-            $woonmi_echeck_args['processor_id'] = $_POST['processor_id'];
+        if (!empty($_POST['processor_id'])) {
+            $woonmi_echeck_args['processor_id'] = sanitize_text_field(wp_unslash($_POST['processor_id']));
         } elseif (!empty($this->processor_id)) {
             $woonmi_echeck_args['processor_id'] = $this->processor_id;
         }
@@ -1009,7 +1061,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
 
         for ($fn = 1; $fn < 21; ++$fn) {
             if (!empty($_POST["merchant_defined_field_$fn"])) {
-                $woonmi_echeck_args["merchant_defined_field_$fn"] = $_POST["merchant_defined_field_$fn"];
+                $woonmi_echeck_args["merchant_defined_field_$fn"] = sanitize_text_field(wp_unslash($_POST["merchant_defined_field_$fn"]));
             }
         }
 
@@ -1017,13 +1069,9 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             $woonmi_echeck_args['merchant_defined_field_1'] = get_bloginfo('name');
         }
 
-        $name_value_pairs = array();
-        foreach ($woonmi_echeck_args as $key => $value) {
-            $name_value_pairs[] = $key.'='.urlencode($value);
-        }
-        $gateway_values = implode('&', $name_value_pairs);
+        $gateway_values = http_build_query( $woonmi_echeck_args );
 
-        $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => false, 'timeout' => 60));
+        $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => true, 'timeout' => 60));
 
        if ($this->debug == 'yes') {
 			$woonmi_echeck_args['checkaba'] = 'XXXXXXXXX';
@@ -1031,7 +1079,8 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
 
 			// Ensure proper sanitization and escaping of $order_id and $woonmi_echeck_args
 			$order_id_sanitized = sanitize_text_field($order_id);
-			$args_output = print_r($woonmi_echeck_args, true);
+			// nmifw_loggable() strips the private security key and every other credential.
+			$args_output = nmifw_loggable($woonmi_echeck_args);
 			
 			$this->log->add(
 				'woonmi_echeck',
@@ -1044,7 +1093,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             parse_str($response['body'], $response);
 
            if ($this->debug == 'yes') {
-				$response_output = print_r($response, true);
+				$response_output = nmifw_loggable( $response );
 				$this->log->add(
 					'woonmi_echeck',
 					esc_html(sanitize_text_field($order_id)) . ' - ' . esc_html__('NMI eCheck Order Response: ', 'nmi-for-woocommerce') . esc_html($response_output)
@@ -1054,6 +1103,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
 
             if ($response['response'] == '1') {
                 // Payment completed
+                /* translators: 1: NMI transaction ID, 2: last four digits of the bank account */
                 $order->add_order_note(sprintf(__('The NMI Payment transaction is successful. The Transaction Id is %1$s. Account used is %2$s', 'nmi-for-woocommerce'), $response['transactionid'], $last_four_digits));
                 $order->payment_complete($response['transactionid']);
 
@@ -1065,16 +1115,19 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
                 }
 
                 if (isset($response['avsresponse'])) {
+                    /* translators: 1: AVS response code, 2: AVS response description */
                     $text = sprintf(__('%1$s => %2$s', 'nmi-for-woocommerce'), $response['avsresponse'], $this->getAVSresponse($response['avsresponse']));
                     $order->update_meta_data( 'AVS Response', $text );
                 }
 
                 if (isset($response['cvvresponse'])) {
+                    /* translators: 1: CVV response code, 2: CVV response description */
                     $text = sprintf(__('%1$s => %2$s', 'nmi-for-woocommerce'), $response['cvvresponse'], $this->getCVVresponse($response['cvvresponse']));
                     $order->update_meta_data( 'CVV Response', $text );
                 }
 
                 if (isset($response['response_code'])) {
+                    /* translators: 1: NMI response code, 2: NMI response description */
                     $text = sprintf(__('%1$s => %2$s', 'nmi-for-woocommerce'), $response['response_code'], $this->getCoderesponse($response['response_code']));
                     $order->update_meta_data( 'NMI Response', $text );
                 }
@@ -1146,12 +1199,15 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             'redirect' => $order->get_checkout_payment_url(),
           );
                 } else {
+                    /* translators: 1: NMI response code, 2: NMI response text */
                     $order->add_order_note(sprintf(__('Transaction Failed. %1$s-%2$s', 'nmi-for-woocommerce'), $response['response_code'], $response['responsetext']));
+                    /* translators: 1: NMI response code, 2: NMI response text */
                     wc_add_notice(sprintf(__('Transaction Failed. %1$s-%2$s', 'nmi-for-woocommerce'), $response['response_code'], $response['responsetext']), $notice_type = 'error');
                    if ($this->debug == 'yes') {
 					$this->log->add(
 						'woonmi_echeck',
 						esc_html(sanitize_text_field($order_id)) . ' - ' . esc_html(sprintf(
+							/* translators: 1: NMI response code, 2: NMI response text */
 							__('Transaction Failed. %1$s-%2$s', 'nmi-for-woocommerce'),
 							sanitize_text_field($response['response_code']),
 							sanitize_text_field($response['responsetext'])
@@ -1162,14 +1218,15 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
                 }
             }
         } else {
-            $order->add_order_note(sprintf(__('Gateway Error. Please Notify the Store Owner about this error. %s', 'nmi-for-woocommerce'), print_r($response, true)));
-            wc_add_notice(__('Gateway Error. Please Notify the Store Owner about this error. %s', 'nmi-for-woocommerce'), $notice_type = 'error');
+            $order->add_order_note(__('Gateway Error. Please notify the store owner about this error.', 'nmi-for-woocommerce'));
+            wc_add_notice(__('Gateway Error. Please notify the store owner about this error.', 'nmi-for-woocommerce'), 'error');
            if ($this->debug == 'yes') {
 			$this->log->add(
 				'woonmi_echeck',
 				sanitize_text_field($order_id) . ' - ' . sprintf(
+					/* translators: %s: gateway response */
 					__('Gateway Error. Please Notify the Store Owner about this error. %s', 'nmi-for-woocommerce'),
-					esc_html(print_r($response, true))
+					esc_html(nmifw_loggable( $response ))
 				)
 			);
 		}
@@ -1252,13 +1309,9 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
             $woonmi_echeck_args['amount'] = number_format($amount, 2, '.', '');
         }
 
-        $name_value_pairs = array();
-        foreach ($woonmi_echeck_args as $key => $value) {
-            $name_value_pairs[] = $key.'='.urlencode($value);
-        }
-        $gateway_values = implode('&', $name_value_pairs);
+        $gateway_values = http_build_query( $woonmi_echeck_args );
 
-        $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => false, 'timeout' => 60));
+        $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => true, 'timeout' => 60));
 
         if (is_wp_error($response)) {
             return $response;
@@ -1271,6 +1324,7 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
         parse_str($response['body'], $response);
 
         if ($response['response'] == '1') {
+           /* translators: 1: NMI response text, 2: refund transaction ID */
            $order->add_order_note(sprintf(__('Refund %1$s - Refund ID: %2$s', 'nmi-for-woocommerce'), $response['responsetext'], $response['transactionid']));
 
             return true;
@@ -1295,12 +1349,19 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
      */
    public function add_payment_method()
 {
+        $nonce = isset($_POST['wc_woonmi_echeck_nonce']) ? sanitize_text_field(wp_unslash($_POST['wc_woonmi_echeck_nonce'])) : '';
+        if (!wp_verify_nonce($nonce, 'wc_woonmi_echeck_action')) {
+            wc_add_notice(__('Nonce verification failed. Please refresh the page and try again.', 'nmi-for-woocommerce'), 'error');
+
+            return;
+        }
+
     // Sanitize inputs from $_POST
-    $checkname = isset($_POST['woonmi-account-name']) ? sanitize_text_field($_POST['woonmi-account-name']) : '';
-    $checkaba = isset($_POST['woonmi-routing-number']) ? sanitize_text_field($_POST['woonmi-routing-number']) : '';
-    $checkaccount = isset($_POST['woonmi-account-number']) ? sanitize_text_field($_POST['woonmi-account-number']) : '';
-    $account_holder_type = isset($_POST['woonmi-holder-type']) ? sanitize_text_field($_POST['woonmi-holder-type']) : '';
-    $account_type = isset($_POST['woonmi-account-type']) ? sanitize_text_field($_POST['woonmi-account-type']) : '';
+    $checkname = isset($_POST['woonmi-account-name']) ? sanitize_text_field(wp_unslash($_POST['woonmi-account-name'])) : '';
+    $checkaba = isset($_POST['woonmi-routing-number']) ? sanitize_text_field(wp_unslash($_POST['woonmi-routing-number'])) : '';
+    $checkaccount = isset($_POST['woonmi-account-number']) ? sanitize_text_field(wp_unslash($_POST['woonmi-account-number'])) : '';
+    $account_holder_type = isset($_POST['woonmi-holder-type']) ? sanitize_text_field(wp_unslash($_POST['woonmi-holder-type'])) : '';
+    $account_type = isset($_POST['woonmi-account-type']) ? sanitize_text_field(wp_unslash($_POST['woonmi-account-type'])) : '';
     $provider = sanitize_text_field($this->provider);
 
     $nmi_adr = esc_url_raw($this->$provider.'?');
@@ -1333,13 +1394,9 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
     
     $woonmi_echeck_args['security_key'] = sanitize_text_field($this->security_key);
 
-    $name_value_pairs = array();
-    foreach ($woonmi_echeck_args as $key => $value) {
-        $name_value_pairs[] = $key.'='.urlencode(sanitize_text_field($value));
-    }
-    $gateway_values = implode('&', $name_value_pairs);
+    $gateway_values = http_build_query( array_map( 'sanitize_text_field', $woonmi_echeck_args ) );
 
-    $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => false, 'timeout' => 60));
+    $response = wp_remote_post($nmi_adr, array('body' => $gateway_values, 'sslverify' => true, 'timeout' => 60));
 
     if (!is_wp_error($response) && isset($response['response']['code']) && $response['response']['code'] >= 200 && $response['response']['code'] < 300) {
         parse_str($response['body'], $response);
@@ -1374,13 +1431,13 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
                 'redirect' => wc_get_endpoint_url('payment-methods'),
             );
         } else {
+            /* translators: 1: NMI response code, 2: NMI response text */
             wc_add_notice(sprintf(__('Transaction Failed. %1$s-%2$s', 'nmi-for-woocommerce'), isset($response['response_code']) ? sanitize_text_field($response['response_code']) : 'N/A', isset($response['responsetext']) ? sanitize_text_field($response['responsetext']) : 'N/A'), 'error');
 
             return;
         }
     } else {
-        $notice_message = __('Please make sure you have entered the Credit Card details.', 'nmi-for-woocommerce') . print_r($response, true);
-        wc_add_notice($notice_message, 'error');
+        wc_add_notice(__('Please make sure you have entered your bank account details.', 'nmi-for-woocommerce'), 'error');
 
         return;
     }

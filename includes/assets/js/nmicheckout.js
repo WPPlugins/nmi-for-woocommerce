@@ -11,7 +11,7 @@ jQuery(document).ready(function($) {
      * Append token fields without breaking JSON (do not build HTML with JSON in attribute strings).
      */
     function woonmi_append_payment_token_inputs( $form, tokenResponse, threeDSResponse ) {
-        jQuery( '.woonmi_payment_token, .woonmi_payment_3ds' ).remove();
+        jQuery( '.woonmi_payment_token, .woonmi_payment_3ds, .woonmi_place_order_flag' ).remove();
         var jsonToken = typeof tokenResponse === 'string' ? tokenResponse : JSON.stringify( tokenResponse );
         var $t = jQuery( '<input type="hidden" class="woonmi_payment_token" name="woonmi_payment_token" />' );
         $t.val( jsonToken );
@@ -22,6 +22,16 @@ jQuery(document).ready(function($) {
             $d.val( json3ds );
             $form.append( $d );
         }
+        /*
+         * Checkout is submitted below with the native form.submit(), which does not
+         * contribute the Place Order button's own name/value pair. WooCommerce gates
+         * WC_Form_Handler::checkout_action() on exactly that key, so without it the
+         * POST is discarded silently: no order, no notice, no log entry. Carry the
+         * field explicitly. This helper runs ahead of every submit path.
+         */
+        var $placeOrder = jQuery( '<input type="hidden" class="woonmi_place_order_flag" name="woocommerce_checkout_place_order" />' );
+        $placeOrder.val( jQuery( '#place_order' ).val() || 'Place order' );
+        $form.append( $placeOrder );
     }
 
     function submit_error( error_message ) {
@@ -309,21 +319,15 @@ jQuery(document).ready(function($) {
                         "title": "CVV Code",
                         "placeholder": "***"
                     },
-                    "customCss" : {
-                        
-                        'box-sizing': 'border-box',
-                        //'width': '100%',
-                        'margin': '0',
-                        'outline': '0',
-                        'line-height': 'normal',
-
-                        'font-size': '1.5em',
-                        'padding': '8px',
-                        'background-repeat': 'no-repeat',
-
-
-
-                    },
+                    /*
+                     * customCss is deliberately omitted. Collect.js validates it against
+                     * a narrow whitelist and throws out of configure() if any property
+                     * falls outside it, which leaves the hosted card fields unmounted so
+                     * no token is ever produced. Every property previously passed here
+                     * (box-sizing, margin, outline, line-height, font-size, padding,
+                     * background-repeat) was rejected. Style the surrounding elements
+                     * instead; the iframe contents are Collect.js's to control.
+                     */
                 },
                 //"variant": "inline",
                 'validationCallback' : function(field, status, message) {

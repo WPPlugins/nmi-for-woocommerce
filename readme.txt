@@ -1,22 +1,22 @@
-=== WP NMI Payment Gateway for WooCommerce ===
-Contributors: wpclubz  
+=== NMI for WooCommerce ===
+Contributors: wpclubz
 Tags: nmi woocommerce, payment gateway, nmi, network merchants, pci
-Plugin URI: https://wpclubz.com  
-Author URI: https://wpclubz.com
-Requires at least: 5.0 
-Tested up to: 6.9
-Requires PHP: 5.6  
-Stable tag: 1.0.4  
-License: GPLv3  
-License URI: [GPLv3 License](https://www.gnu.org/licenses/gpl-3.0.html)
+Plugin URI: https://wordpress.org/plugins/nmi-for-woocommerce/
+Author URI: https://profiles.wordpress.org/wpclubz/
+Requires at least: 6.0
+Tested up to: 7.1
+Requires PHP: 7.4
+Stable tag: 1.0.5
+License: GPLv3
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
 Integrate NMI with WooCommerce for secure, PCI-compliant payments. Accept credit cards and ACH for smooth WooCommerce transactions.
 
 == Description ==
 
-**NMI ACH Gateway for WooCommerce** is a powerful payment gateway plugin that allows you to securely accept credit cards and ACH payments directly on your WooCommerce store. Built with PCI compliance in mind, this plugin ensures that every transaction is handled safely and efficiently through the NMI (Network Merchants, Inc.) gateway, one of the most reliable payment processors in the market that offers robust payment solutions for merchants to accept a variety of payment methods online, including ACH eChecks.
+**NMI for WooCommerce** is a powerful payment gateway plugin that allows you to securely accept credit cards and ACH payments directly on your WooCommerce store. Built with PCI compliance in mind, this plugin ensures that every transaction is handled safely and efficiently through the NMI (Network Merchants, Inc.) gateway, one of the most reliable payment processors in the market that offers robust payment solutions for merchants to accept a variety of payment methods online, including ACH eChecks.
 
-#### Key Features of WordPress NMI ACH Gateway for WooCommerce
+#### Key Features of NMI for WooCommerce
 * **Easy Installation**: Streamlined setup process with minimal configuration. Once installed, browse WooCommerce Settings - Payments and fill out a few fields, and you’ll be set up to accept credit card payments on your store.
 * **Secure ACH Processing**: Leverages NMI's tokenization library for secure ACH payments, ensuring PCI compliance.
 * **Secure Payment Processing**: Leverages the Collect.js tokenization library to securely transmit payment data directly to NMI, eliminating the need for PCI-DSS certification concerns.
@@ -52,9 +52,9 @@ This plugin is not affiliated with or endorsed by NMI, WooCommerce, or Automatti
 
 == Installation ==
 
-1. Upload the `wp-nmi-ach-gateway` directory to the `/wp-content/plugins/` directory.
+1. Upload the `nmi-for-woocommerce` directory to the `/wp-content/plugins/` directory.
 2. Activate the plugin through the 'Plugins' menu in WordPress.
-3. Navigate to the WooCommerce settings page, select the 'Payments' tab, and configure the 'NMI ACH Gateway' settings.
+3. Navigate to the WooCommerce settings page, select the 'Payments' tab, and configure the 'NMI CC' (and 'NMI eCheck') settings.
 4. Enable the payment method and enter your NMI API keys (Public Key and Private Key).
 5. Save changes and start accepting ACH payments on your WooCommerce store.
 
@@ -98,7 +98,44 @@ This plugin integrates with several third-party services to process payments and
 
 == Changelog ==
 
+= 1.0.5 =
 
+**Security**
+
+* The private NMI security key is no longer written to the WooCommerce debug log. Credentials in the outbound request are replaced with `***REDACTED***` before logging (CWE-532). Redaction walks nested arrays and objects, and any configured credential value is scrubbed from the log text as a final safety net.
+* Enabled TLS certificate verification (`sslverify`) on every request to the NMI API. The key was previously sent over an unverified connection.
+* Webhook signature comparison now uses `hash_equals()`, removing a timing side channel on the webhook signing key.
+* The webhook client IP is validated and unslashed before the allow-list check.
+* Raw gateway responses are no longer printed into customer-facing checkout notices or order notes.
+* `process_payment()` and `add_payment_method()` now verify the gateway nonce themselves, so block (Store API) checkout is covered as well as classic checkout. The eCheck form gained the nonce field it was missing.
+* Added `wp_unslash()` to all remaining `$_POST` / `$_SERVER` reads, and sanitized the eCheck descriptor, processor_id and merchant_defined_field values.
+
+**Fixed**
+
+* Checkout could not complete on WooCommerce 11. The form was submitted with a native `submit()`, which does not contribute the Place Order button's own name/value pair; WooCommerce gates `WC_Form_Handler::checkout_action()` on exactly that field, so the request was discarded with no order, no error notice and no log entry. The field is now sent explicitly.
+* Removed the `customCss` block passed to `CollectJS.configure()`. Collect.js validates it against a narrow whitelist and rejects the whole call if any property falls outside it, which left the hosted card fields unmounted so no token was ever produced.
+* The Cart and Checkout blocks payment method no longer declares a `jquery-blockui` dependency. WooCommerce registers that script as `wc-jquery-blockui` and keeps `jquery-blockui` only as a legacy handle on the classic frontend, so in the blocks context the dependency was unresolvable and WooCommerce deactivated the payment method. BlockUI is now called through helpers that no-op when it is unavailable.
+* `get_icon()` no longer echoes. The cardtypes multiselect defaults to a bare string, so the `is_array()` branch never matched on a fresh install and control fell through to a branch that printed markup; WooCommerce also calls this method while assembling Store API JSON for block checkout, where that output corrupts the response.
+* The admin settings screen now hangs its stylesheet off the hook suffix `add_submenu_page()` returns instead of a hand-reconstructed one, and a stray brace in the stylesheet was removed.
+* Credit card merchant_defined_field_1-20 values were written to the eCheck argument array and never sent to the gateway.
+* The NMI Settings page no longer fatals when the Freemius global is unset.
+* Declared every gateway property explicitly. PHP 8.2 deprecates creating them dynamically, which emitted roughly 38 notices per request on PHP 8.2 and later.
+* Corrected the Installation instructions, which named a directory the plugin has never shipped as.
+
+**Compatibility**
+
+* Tested up to WordPress 7.1 and WooCommerce 11.0; minimum PHP raised to 7.4 and minimum WordPress to 6.0.
+* Updated the bundled Freemius SDK from 2.13.0 to 2.13.4.
+* Updated Plugin URI and Author URI (wpclubz.com no longer resolves).
+
+**Coding standards**
+
+* Global functions now use the unique `nmifw_` prefix instead of the three-character `nmi_`, and the checkout block class was renamed from `WC_NMI_Blocks_Payment_Method` to `NMIFW_Blocks_Payment_Method` so it no longer sits in WooCommerce'''s `WC_` class namespace. Gateway class names, gateway IDs and the plugin'''s public filter names are unchanged, so saved settings, tokens and third-party integrations keep working.
+* Replaced the hand-rolled request encoding with `http_build_query()` (byte-identical output) and `print_r()` debug dumps with a redaction-aware JSON helper.
+* Removed the discouraged `load_plugin_textdomain()` call; WordPress loads translations automatically for plugins hosted on WordPress.org.
+* The readme name now matches the plugin header and drops the restricted term "wp".
+* Added the missing translators comments and replaced `json_encode()` with `wp_json_encode()`. The plugin reports no errors or warnings under the WordPress Coding Standards security, i18n and database sniffs.
+* The admin stylesheet now only loads on the plugin'''s own screens.
 
 = 1.0.4 =
 * Load Gateway.js and Collect.js from NMI official CDN URLs (fixes JavaScript syntax errors from corrupted bundled vendor files; aligns with NMI documentation)
@@ -125,3 +162,8 @@ This plugin integrates with several third-party services to process payments and
 
 = 1.0.0 = 
 * Initial release version
+
+== Upgrade Notice ==
+
+= 1.0.5 =
+Security release. The private NMI API key was written to the WooCommerce debug log in cleartext when "Debug log" was enabled; it is now redacted. Also enables TLS verification on all gateway requests and fixes ~38 PHP 8.2 deprecation notices per request. Update recommended for all sites.

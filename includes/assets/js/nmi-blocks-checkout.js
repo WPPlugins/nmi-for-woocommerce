@@ -1,6 +1,10 @@
 /**
  * WooCommerce Checkout Block — NMI Collect.js + 3DS (Store API).
  * Mirrors includes/assets/js/nmicheckout.js default (non-inline) flow.
+ *
+ * CollectJS.configure() must run once the field containers exist so iframes mount;
+ * classic checkout does this on payment_method_selected. Only startPaymentRequest()
+ * runs when the shopper places the order (onPaymentSetup).
  */
 ( function () {
 	var reg = window.wc && window.wc.wcBlocksRegistry;
@@ -13,12 +17,39 @@
 	var useEffect = el.useEffect;
 	var Fragment = el.Fragment || 'div';
 
+	/** Active payment Promise handlers + latest props for Collect callback. */
+	var nmiBlocksRefs = {
+		props: null,
+		resolve: null,
+		reject: null,
+		emitResponse: null,
+		configured: false,
+	};
+
+	/*
+	 * jQuery BlockUI is not registered in the Cart/Checkout blocks context, so this
+	 * script cannot declare it as a dependency (WooCommerce would deactivate the
+	 * payment method). Route every call through these helpers, which no-op when the
+	 * plugin is not present instead of throwing on an undefined method.
+	 */
+	function nmiBlockUI( options ) {
+		if ( window.jQuery && typeof window.jQuery.blockUI === 'function' ) {
+			window.jQuery.blockUI( options );
+		}
+	}
+
+	function nmiUnblockUI() {
+		if ( window.jQuery && typeof window.jQuery.unblockUI === 'function' ) {
+			window.jQuery.unblockUI();
+		}
+	}
+
 	function cfg() {
 		return typeof window.nmiBlocksCheckout !== 'undefined' ? window.nmiBlocksCheckout : {};
 	}
 
 	function getBillingAddress( props ) {
-		if ( props.billing && props.billing.billingAddress ) {
+		if ( props && props.billing && props.billing.billingAddress ) {
 			return props.billing.billingAddress;
 		}
 		return {};
@@ -26,7 +57,7 @@
 
 	function getAmount( props ) {
 		try {
-			if ( props.billing && props.billing.cartTotal && props.billing.cartTotal.value !== undefined ) {
+			if ( props && props.billing && props.billing.cartTotal && props.billing.cartTotal.value !== undefined ) {
 				var v = props.billing.cartTotal.value;
 				if ( typeof v === 'string' ) {
 					return parseFloat( v );
@@ -73,76 +104,82 @@
 		} );
 	}
 
-	function runCollectAndMaybe3ds( props, resolve, reject, emitResponse ) {
+	function clearPaymentRefs() {
+		nmiBlocksRefs.resolve = null;
+		nmiBlocksRefs.reject = null;
+		nmiBlocksRefs.emitResponse = null;
+	}
+
+	function runTokenCallback( response ) {
 		var c = cfg();
 		var $ = window.jQuery;
-		if ( typeof CollectJS === 'undefined' ) {
-			resolvePaymentError( resolve, emitResponse, 'CollectJS failed to load. Check the Public Tokenization Key.' );
+		var resolve = nmiBlocksRefs.resolve;
+		var emitResponse = nmiBlocksRefs.emitResponse;
+		var props = nmiBlocksRefs.props;
+
+		if ( ! resolve || ! emitResponse ) {
+			if ( $ ) {
+				nmiUnblockUI();
+			}
 			return;
 		}
 
-		if ( c.inlineCard ) {
-			resolvePaymentError(
-				resolve,
-				emitResponse,
-				'Inline card fields are not supported in the Checkout block yet. Disable "Display Credit Card Fields Inline" in NMI settings or use Classic Checkout.'
-			);
-			return;
+		if ( $ ) {
+			nmiBlockUI( {
+				message: 'Please wait while your order is being processed.',
+				css: {
+					padding: 0,
+					margin: 0,
+					textAlign: 'center',
+					color: '#000',
+					border: '3px solid #aaa',
+					backgroundColor: '#fff',
+					cursor: 'wait',
+					top: '20%',
+				},
+			} );
 		}
 
-		CollectJS.configure( {
-			styleSniffer: 'true',
-			fields: {
-				ccnumber: {
-					selector: '#nmi-ccnumber',
-					title: 'Card Number',
-					placeholder: '0000 0000 0000 0000',
-				},
-				ccexp: {
-					selector: '#nmi-ccexp',
-					title: 'Card Expiration',
-					placeholder: '00 / 00',
-				},
-				cvv: {
-					display: 'required',
-					selector: '#nmi-cvv',
-					title: 'CVV Code',
-					placeholder: '***',
-				},
-				customCss: {
-					'box-sizing': 'border-box',
-					margin: '0',
-					outline: '0',
-					'line-height': 'normal',
-					'font-size': '1.5em',
-					padding: '8px',
-					'background-repeat': 'no-repeat',
-				},
-			},
-			validationCallback: function ( field, status, message ) {
-				if ( status ) {
-					return;
-				}
-				var label = field;
-				if ( field === 'ccnumber' ) {
-					label = 'Card Number';
-				}
-				if ( field === 'ccexp' ) {
-					label = 'Expiration';
-				}
-				if ( field === 'cvv' ) {
-					label = 'CVV Code';
-				}
+		if ( c.publicKey ) {
+			if ( typeof Gateway === 'undefined' ) {
 				if ( $ ) {
-					$.unblockUI();
+					nmiUnblockUI();
 				}
-				CollectJS.closePaymentRequest();
-				resolvePaymentError( resolve, emitResponse, label + ' ' + message );
-			},
-			callback: function ( response ) {
+				resolvePaymentError( resolve, emitResponse, 'Gateway.js failed to load.' );
+				clearPaymentRefs();
+				return;
+			}
+
+			var addr = getBillingAddress( props );
+			var options = {
+				paymentToken: response.token,
+				currency: c.currencyCode,
+				amount: getAmount( props ),
+				email: addr.email || '',
+				phone: addr.phone || '',
+				city: addr.city || '',
+				address1: addr.address_1 || '',
+				country: addr.country || '',
+				firstName: addr.first_name || '',
+				lastName: addr.last_name || '',
+				postalCode: addr.postcode || '',
+			};
+
+			var gateway = Gateway.create( c.publicKey );
+			var threeDS = gateway.get3DSecure();
+			var threeDSecureInterface = threeDS.createUI( options );
+
+			if ( c.inline3ds ) {
+				threeDSecureInterface.start( '#nmi-3ds-block' );
+				threeDSecureInterface.on( 'challenge', function () {
+					if ( $ ) {
+						nmiUnblockUI();
+					}
+				} );
+			} else {
 				if ( $ ) {
-					$.blockUI( {
-						message: 'Please wait while your order is being processed.',
+					nmiBlockUI( {
+						message: '<div id="nmi-threeDSMountPoint-block">Waiting for 3DS Challenge.</div>',
 						css: {
 							padding: 0,
 							margin: 0,
@@ -155,100 +192,183 @@
 						},
 					} );
 				}
+				threeDSecureInterface.start( '#nmi-threeDSMountPoint-block' );
+			}
 
-				if ( c.publicKey ) {
-					if ( typeof Gateway === 'undefined' ) {
-						if ( $ ) {
-							$.unblockUI();
-						}
-						resolvePaymentError( resolve, emitResponse, 'Gateway.js failed to load.' );
+			threeDSecureInterface.on( '_debug', function ( e ) {
+				if ( $ ) {
+					nmiUnblockUI();
+				}
+				threeDSecureInterface.unmount();
+				resolvePaymentError( resolve, emitResponse, e && e.message ? e.message : '3DS error.' );
+				clearPaymentRefs();
+			} );
+
+			threeDSecureInterface.on( 'complete', function ( e ) {
+				threeDSecureInterface.unmount();
+				if ( $ ) {
+					nmiUnblockUI();
+				}
+				resolvePaymentSuccess( resolve, emitResponse, response, e );
+				clearPaymentRefs();
+			} );
+
+			threeDSecureInterface.on( 'failure', function ( e ) {
+				threeDSecureInterface.unmount();
+				if ( $ ) {
+					nmiUnblockUI();
+				}
+				resolvePaymentError( resolve, emitResponse, e && e.message ? e.message : '3DS failed.' );
+				clearPaymentRefs();
+			} );
+
+			gateway.on( 'error', function () {
+				threeDSecureInterface.unmount();
+				if ( $ ) {
+					nmiUnblockUI();
+				}
+				resolvePaymentError( resolve, emitResponse, 'Gateway error.' );
+				clearPaymentRefs();
+			} );
+		} else {
+			if ( $ ) {
+				nmiUnblockUI();
+			}
+			resolvePaymentSuccess( resolve, emitResponse, response, null );
+			clearPaymentRefs();
+		}
+	}
+
+	function initCollectConfigure() {
+		var c = cfg();
+		var $ = window.jQuery;
+
+		if ( nmiBlocksRefs.configured || typeof CollectJS === 'undefined' ) {
+			return;
+		}
+
+		if ( c.inlineCard ) {
+			return;
+		}
+
+		// Collect.js defaults to lightbox; div#nmi-ccnumber etc. require inline iframes.
+		if ( ! c.tokenizationKeyConfigured ) {
+			return;
+		}
+
+		try {
+			CollectJS.configure( {
+				variant: 'inline',
+				styleSniffer: 'true',
+				fields: {
+					ccnumber: {
+						selector: '#nmi-ccnumber',
+						title: 'Card Number',
+						placeholder: '0000 0000 0000 0000',
+					},
+					ccexp: {
+						selector: '#nmi-ccexp',
+						title: 'Card Expiration',
+						placeholder: '00 / 00',
+					},
+					cvv: {
+						display: 'required',
+						selector: '#nmi-cvv',
+						title: 'CVV Code',
+						placeholder: '***',
+					},
+					customCss: {
+						'box-sizing': 'border-box',
+						margin: '0',
+						outline: '0',
+						'line-height': 'normal',
+						'font-size': '1.5em',
+						padding: '8px',
+						'background-repeat': 'no-repeat',
+					},
+				},
+				validationCallback: function ( field, status, message ) {
+					if ( status ) {
 						return;
 					}
-
-					var addr = getBillingAddress( props );
-					var options = {
-						paymentToken: response.token,
-						currency: c.currencyCode,
-						amount: getAmount( props ),
-						email: addr.email || '',
-						phone: addr.phone || '',
-						city: addr.city || '',
-						address1: addr.address_1 || '',
-						country: addr.country || '',
-						firstName: addr.first_name || '',
-						lastName: addr.last_name || '',
-						postalCode: addr.postcode || '',
-					};
-
-					var gateway = Gateway.create( c.publicKey );
-					var threeDS = gateway.get3DSecure();
-					var threeDSecureInterface = threeDS.createUI( options );
-
-					if ( c.inline3ds ) {
-						threeDSecureInterface.start( '#nmi-3ds-block' );
-						threeDSecureInterface.on( 'challenge', function () {
-							if ( $ ) {
-								$.unblockUI();
-							}
-						} );
-					} else {
-						if ( $ ) {
-							$.blockUI( {
-								message: '<div id="nmi-threeDSMountPoint-block">Waiting for 3DS Challenge.</div>',
-								css: {
-									padding: 0,
-									margin: 0,
-									textAlign: 'center',
-									color: '#000',
-									border: '3px solid #aaa',
-									backgroundColor: '#fff',
-									cursor: 'wait',
-									top: '20%',
-								},
-							} );
-						}
-						threeDSecureInterface.start( '#nmi-threeDSMountPoint-block' );
+					var label = field;
+					if ( field === 'ccnumber' ) {
+						label = 'Card Number';
 					}
-
-					threeDSecureInterface.on( '_debug', function ( e ) {
-						if ( $ ) {
-							$.unblockUI();
-						}
-						threeDSecureInterface.unmount();
-						resolvePaymentError( resolve, emitResponse, e && e.message ? e.message : '3DS error.' );
-					} );
-
-					threeDSecureInterface.on( 'complete', function ( e ) {
-						threeDSecureInterface.unmount();
-						if ( $ ) {
-							$.unblockUI();
-						}
-						resolvePaymentSuccess( resolve, emitResponse, response, e );
-					} );
-
-					threeDSecureInterface.on( 'failure', function ( e ) {
-						threeDSecureInterface.unmount();
-						if ( $ ) {
-							$.unblockUI();
-						}
-						resolvePaymentError( resolve, emitResponse, e && e.message ? e.message : '3DS failed.' );
-					} );
-
-					gateway.on( 'error', function () {
-						threeDSecureInterface.unmount();
-						if ( $ ) {
-							$.unblockUI();
-						}
-						resolvePaymentError( resolve, emitResponse, 'Gateway error.' );
-					} );
-				} else {
+					if ( field === 'ccexp' ) {
+						label = 'Expiration';
+					}
+					if ( field === 'cvv' ) {
+						label = 'CVV Code';
+					}
 					if ( $ ) {
-						$.unblockUI();
+						nmiUnblockUI();
 					}
-					resolvePaymentSuccess( resolve, emitResponse, response, null );
-				}
-			},
-		} );
+					CollectJS.closePaymentRequest();
+					if ( nmiBlocksRefs.resolve && nmiBlocksRefs.emitResponse ) {
+						resolvePaymentError( nmiBlocksRefs.resolve, nmiBlocksRefs.emitResponse, label + ' ' + message );
+						clearPaymentRefs();
+					}
+				},
+				callback: function ( response ) {
+					runTokenCallback( response );
+				},
+			} );
+		} catch ( e ) {
+			if ( typeof window.console !== 'undefined' && console.error ) {
+				console.error( 'NMI CollectJS.configure failed:', e );
+			}
+			return;
+		}
+
+		nmiBlocksRefs.configured = true;
+	}
+
+	function startCollectPaymentRequest() {
+		var c = cfg();
+		var $ = window.jQuery;
+
+		if ( typeof CollectJS === 'undefined' ) {
+			if ( nmiBlocksRefs.resolve && nmiBlocksRefs.emitResponse ) {
+				resolvePaymentError( nmiBlocksRefs.resolve, nmiBlocksRefs.emitResponse, 'CollectJS failed to load. Check the Public Tokenization Key.' );
+				clearPaymentRefs();
+			}
+			return;
+		}
+
+		if ( ! c.tokenizationKeyConfigured && nmiBlocksRefs.resolve && nmiBlocksRefs.emitResponse ) {
+			resolvePaymentError(
+				nmiBlocksRefs.resolve,
+				nmiBlocksRefs.emitResponse,
+				c.tokenizationKeyHelp || 'Configure a valid NMI Public Tokenization Key in WooCommerce payment settings.'
+			);
+			clearPaymentRefs();
+			return;
+		}
+
+		if ( c.inlineCard ) {
+			if ( nmiBlocksRefs.resolve && nmiBlocksRefs.emitResponse ) {
+				resolvePaymentError(
+					nmiBlocksRefs.resolve,
+					nmiBlocksRefs.emitResponse,
+					'Inline card fields are not supported in the Checkout block yet. Disable "Display Credit Card Fields Inline" in NMI settings or use Classic Checkout.'
+				);
+				clearPaymentRefs();
+			}
+			return;
+		}
+
+		if ( ! nmiBlocksRefs.configured ) {
+			initCollectConfigure();
+		}
+
+		if ( ! nmiBlocksRefs.configured ) {
+			if ( nmiBlocksRefs.resolve && nmiBlocksRefs.emitResponse ) {
+				resolvePaymentError( nmiBlocksRefs.resolve, nmiBlocksRefs.emitResponse, 'Could not initialize card fields.' );
+				clearPaymentRefs();
+			}
+			return;
+		}
 
 		CollectJS.startPaymentRequest();
 	}
@@ -259,6 +379,31 @@
 		var onPaymentSetup = eventRegistration.onPaymentSetup;
 		var c = cfg();
 
+		nmiBlocksRefs.props = props;
+
+		useEffect(
+			function () {
+				if ( cfg().inlineCard ) {
+					return;
+				}
+				var attempts = 0;
+				var id = window.setInterval( function () {
+					attempts++;
+					if ( typeof CollectJS !== 'undefined' ) {
+						window.clearInterval( id );
+						initCollectConfigure();
+					} else if ( attempts > 120 ) {
+						window.clearInterval( id );
+					}
+				}, 50 );
+				return function () {
+					window.clearInterval( id );
+					nmiBlocksRefs.configured = false;
+				};
+			},
+			[]
+		);
+
 		useEffect(
 			function () {
 				if ( ! onPaymentSetup ) {
@@ -266,7 +411,11 @@
 				}
 				var unsubscribe = onPaymentSetup( function () {
 					return new Promise( function ( resolve, reject ) {
-						runCollectAndMaybe3ds( props, resolve, reject, emitResponse );
+						nmiBlocksRefs.props = props;
+						nmiBlocksRefs.resolve = resolve;
+						nmiBlocksRefs.reject = reject;
+						nmiBlocksRefs.emitResponse = emitResponse;
+						startCollectPaymentRequest();
 					} );
 				} );
 				return function () {
@@ -289,6 +438,17 @@
 				},
 				c.description
 					? createElement( 'div', { className: 'wc-block-components-checkout-step__description', dangerouslySetInnerHTML: { __html: c.description } } )
+					: null,
+				c.tokenizationKeyHelp
+					? createElement(
+						'div',
+						{
+							className: 'woocommerce-error wc-block-components-notice-banner is-error',
+							role: 'alert',
+							style: { marginBottom: '1em' },
+						},
+						c.tokenizationKeyHelp
+					)
 					: null,
 				createElement(
 					'div',

@@ -259,6 +259,9 @@ jQuery(document).ready(function($) {
                             threeDSecureInterface.unmount();
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
+                            jQuery('#place_order').attr('disabled', false);
+                            // Gateway.js passes { message }, e.g. "3DSecure is inactive on your account". Insert it as text.
+                            submit_error( jQuery( '<div class="woocommerce-error" role="alert" />' ).text( ( e && e.message ) || 'Payment gateway error.' ).prop( 'outerHTML' ) );
                             jQuery.unblockUI();
                             jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
                         });
@@ -498,6 +501,9 @@ jQuery(document).ready(function($) {
                             threeDSecureInterface.unmount();
                             jQuery('.woonmi_payment_token').remove();
                             jQuery('.woonmi_payment_3ds').remove();
+                            jQuery('#place_order').attr('disabled', false);
+                            // Gateway.js passes { message }, e.g. "3DSecure is inactive on your account". Insert it as text.
+                            submit_error( jQuery( '<div class="woocommerce-error" role="alert" />' ).text( ( e && e.message ) || 'Payment gateway error.' ).prop( 'outerHTML' ) );
                             jQuery.unblockUI();
                             jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'block');
                         });

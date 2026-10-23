@@ -1232,6 +1232,9 @@ class woonswpclubz_woonmi_echeck extends WC_Payment_Gateway_eCheck
 		}
 
         }
+
+        // Declines and gateway errors end here; the Store API needs an array, not null.
+        return array('result' => 'failure');
     }
 
     /**

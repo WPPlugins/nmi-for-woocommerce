@@ -222,12 +222,13 @@
 				clearPaymentRefs();
 			} );
 
-			gateway.on( 'error', function () {
+			// Gateway.js passes { message } here, e.g. "3DSecure is inactive on your account".
+			gateway.on( 'error', function ( e ) {
 				threeDSecureInterface.unmount();
 				if ( $ ) {
 					nmiUnblockUI();
 				}
-				resolvePaymentError( resolve, emitResponse, 'Gateway error.' );
+				resolvePaymentError( resolve, emitResponse, e && e.message ? e.message : 'Gateway error.' );
 				clearPaymentRefs();
 			} );
 		} else {
@@ -277,15 +278,11 @@
 						title: 'CVV Code',
 						placeholder: '***',
 					},
-					customCss: {
-						'box-sizing': 'border-box',
-						margin: '0',
-						outline: '0',
-						'line-height': 'normal',
-						'font-size': '1.5em',
-						padding: '8px',
-						'background-repeat': 'no-repeat',
-					},
+					/*
+					 * No customCss here: Collect.js treats every key inside fields as a
+					 * card field and throws "You provided too many fields in customCss",
+					 * so configure() fails and the card iframes never mount.
+					 */
 				},
 				validationCallback: function ( field, status, message ) {
 					if ( status ) {

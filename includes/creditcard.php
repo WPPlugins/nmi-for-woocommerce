@@ -400,9 +400,9 @@ class woonswpclubz_woonmi extends WC_Payment_Gateway_CC {
 				'desc_tip'    => true,
 			),
 			'checkout_public_key'       => array(
-				'title'       => __( 'Public Checkout Key', 'nmi-for-woocommerce' ),
+				'title'       => __( 'Public Checkout Key (3D Secure)', 'nmi-for-woocommerce' ),
 				'type'        => 'text',
-				'description' => __( 'Please enter your Public Checkout Key; this is needed in order to take payment.', 'nmi-for-woocommerce' ),
+				'description' => __( 'Only used for 3D Secure. Entering a key turns 3D Secure on for every card payment, so leave this empty unless 3D Secure is active on your NMI account.', 'nmi-for-woocommerce' ),
 				'default'     => '',
 				'desc_tip'    => true,
 			),
@@ -674,7 +674,7 @@ public function payment_scripts() {
             'woo-nmi-js',
             $this->force_ssl( plugins_url( '/assets/js/nmicheckout.js', __FILE__ ) ),
             array( 'jquery', 'jquery-blockui' ),
-            '1.2',
+            NMI_WOOCOMMERCE_VERSION,
             true
         );
         
@@ -914,6 +914,15 @@ public function payment_scripts() {
 
 		$tokens = WC_Payment_Tokens::get_customer_tokens( get_current_user_id(), 'nmi-for-woocommerce' );
 
+		/*
+		 * The Cart and Checkout blocks always send the save-card key, set to false when the
+		 * box is unticked, so test its value rather than its presence. Never vault a card
+		 * while Saved Cards is turned off: accounts without Customer Vault reject the request.
+		 */
+		$save_card = $this->saved_cards
+			&& isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] )
+			&& wc_string_to_bool( wc_clean( wp_unslash( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) ) );
+
 		if ( $this->debug === 'yes' ) {
     // Sanitize and escape the order ID
     $safe_order_id = esc_html( $order_id );
@@ -929,7 +938,7 @@ public function payment_scripts() {
 }
 
 
-		if ( isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && count( $tokens ) == 0 ) {
+		if ( $save_card && count( $tokens ) == 0 ) {
     // Set arguments for the customer vault
     $woonmi_args['customer_vault'] = 'add_customer';
 
@@ -953,13 +962,14 @@ public function payment_scripts() {
         // Add the log entry
         $this->log->add( 'woonmi', $log_message );
     }
-} elseif ( isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && 'new' == $_POST['wc-nmi-for-woocommerce-payment-token'] && count( $tokens ) > 0 ) {
+} elseif ( $save_card && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && 'new' == $_POST['wc-nmi-for-woocommerce-payment-token'] && count( $tokens ) > 0 ) {
 			$wc_token = WC_Payment_Tokens::get( get_user_meta( get_current_user_id(), 'nmi_cc_token_id', true ) );
 
 			$woonmi_args['customer_vault']    = 'update_customer';
 			$woonmi_args['customer_vault_id'] = $wc_token->get_token();
 
-			$woonmi_args['payment_token']       = $wc_token->get_token();
+			// The new card's Collect.js token, not the vault ID being replaced.
+			$woonmi_args['payment_token']     = sanitize_text_field( $nmi_collect_json->token );
 
 			if ( $this->debug === 'yes' ) {
     // Sanitize and escape the data
@@ -1520,8 +1530,7 @@ public function payment_scripts() {
     $this->log->add( 'woonmi', $safe_order_id . ' - ' . $log_message );
 }
 
-			
-			return;
+			return array( 'result' => 'failure' );
 		}
 
 
@@ -1608,7 +1617,7 @@ public function payment_scripts() {
 
 				$order->save();
 
-				if ( isset( $response['customer_vault_id'] ) && isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && $_POST['wc-nmi-for-woocommerce-payment-token'] == 'new' && count( $tokens ) == 0 ) {
+				if ( isset( $response['customer_vault_id'] ) && $save_card && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && $_POST['wc-nmi-for-woocommerce-payment-token'] == 'new' && count( $tokens ) == 0 ) {
 					// Build the token
 					$token = new WC_Payment_Token_CC();
 					$token->set_token( $response['customer_vault_id'] ); // Token comes from payment processor
@@ -1637,7 +1646,7 @@ public function payment_scripts() {
 						) );
 					}
 
-				} elseif ( isset( $response['customer_vault_id'] ) && isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && $_POST['wc-nmi-for-woocommerce-payment-token'] == 'new'  && count( $tokens ) > 0 ) {
+				} elseif ( isset( $response['customer_vault_id'] ) && $save_card && isset( $_POST['wc-nmi-for-woocommerce-payment-token'] ) && $_POST['wc-nmi-for-woocommerce-payment-token'] == 'new'  && count( $tokens ) > 0 ) {
 					$token_id = get_user_meta( get_current_user_id(), 'nmi_cc_token_id', true );
 					$token    = WC_Payment_Tokens::get( $token_id );
 					$token->set_token( $response['customer_vault_id'] ); // Token comes from payment processor
@@ -1739,10 +1748,12 @@ public function payment_scripts() {
 
 		}
 
-
-	
-
-
+		/*
+		 * Declines and gateway errors end here, with the reason already queued as a notice.
+		 * The Store API array_merge()s this return value, so a missing return is a fatal
+		 * TypeError; a failure result makes it show the queued notice to the shopper instead.
+		 */
+		return array( 'result' => 'failure' );
 	}
 
 	/**

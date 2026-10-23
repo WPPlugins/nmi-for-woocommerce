@@ -1,12 +1,12 @@
 === NMI for WooCommerce ===
 Contributors: wpclubz
 Tags: nmi woocommerce, payment gateway, nmi, network merchants, pci
-Plugin URI: https://wordpress.org/plugins/nmi-for-woocommerce/
+Plugin URI: https://nmiwp.com/
 Author URI: https://profiles.wordpress.org/wpclubz/
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -98,6 +98,23 @@ This plugin integrates with several third-party services to process payments and
 
 == Changelog ==
 
+= 1.0.6 =
+
+**Fixed (Cart and Checkout blocks)**
+
+* Card fields did not appear in the Checkout block. The block script passed `customCss` inside `fields`, which the current Collect.js rejects ("You provided too many fields in customCss"), so `CollectJS.configure()` failed and the card number, expiry and CVV fields never loaded.
+* Every Checkout block card order asked NMI to create a Customer Vault record, even with Saved Cards turned off. WooCommerce's block checkout always sends the save-card field, set to false when the box is unticked; the plugin tested only whether the field was present. It now checks the value, and never saves a card while Saved Cards is off. Accounts without Customer Vault no longer get "300 - Your account is not set up to use the Customer Vault" on every order.
+* A declined card caused a critical error in the Checkout block instead of showing the decline reason. Declines, gateway errors and failed 3D Secure checks now return a proper failure result, so the shopper sees the reason (for example "225-CVV2 Mismatch").
+* Saving a new card at checkout, for a shopper who already had a saved card, sent the old Customer Vault ID in place of the new card.
+
+**Improved**
+
+* Gateway.js errors such as "3DSecure is inactive on your account" are now shown to the shopper. Previously the Checkout block showed only "Gateway error." and classic checkout showed nothing.
+* The Public Checkout Key setting now explains that it is only used for 3D Secure, and that entering it turns 3D Secure on for every card payment. Leave it empty if 3D Secure is not active on your NMI account.
+* The classic checkout script is now versioned with the plugin, so browsers load the updated script after an update.
+
+Thanks to the store owner who reported these on the support forum.
+
 = 1.0.5 =
 
 **Security**
@@ -164,6 +181,9 @@ This plugin integrates with several third-party services to process payments and
 * Initial release version
 
 == Upgrade Notice ==
+
+= 1.0.6 =
+Fixes the Checkout block: card fields not loading, every order requesting a Customer Vault record, and a critical error on declined cards. Update recommended for every store using the Cart and Checkout blocks.
 
 = 1.0.5 =
 Security release. The private NMI API key was written to the WooCommerce debug log in cleartext when "Debug log" was enabled; it is now redacted. Also enables TLS verification on all gateway requests and fixes ~38 PHP 8.2 deprecation notices per request. Update recommended for all sites.

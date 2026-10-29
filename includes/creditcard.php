@@ -669,25 +669,32 @@ class woonswpclubz_woonmi extends WC_Payment_Gateway_CC {
 	 */
 public function payment_scripts() {
     if ( is_checkout() || is_cart() || is_add_payment_method_page() ) {
-        // Register and enqueue the JavaScript file for NMI
-        wp_register_script(
-            'woo-nmi-js',
-            $this->force_ssl( plugins_url( '/assets/js/nmicheckout.js', __FILE__ ) ),
-            array( 'jquery', 'jquery-blockui' ),
-            NMI_WOOCOMMERCE_VERSION,
-            true
-        );
-        
-        wp_enqueue_script( 'woo-nmi-js' );
+        // The Checkout block loads nmi-blocks-checkout.js instead. The classic script hides
+        // #wc-nmi-for-woocommerce-cc-form, which the block form also uses, and the block never
+        // fires the events that show it again. Order-pay keeps the classic form on block sites.
+        $is_checkout_block = is_checkout() && ! is_checkout_pay_page() && has_block( 'woocommerce/checkout' );
 
-        // Localize script with data
-        wp_localize_script( 'woo-nmi-js', 'nmi_info', array(
-            'public_key'    => $this->checkout_public_key,
-            'currency_code' => strtoupper( get_woocommerce_currency() ),
-            'save_cards'    => $this->saved_cards,
-            'inline_3ds'    => $this->inline_challenge,
-            'inline_card'   => $this->inline_card_fields,
-        ) );
+        if ( ! $is_checkout_block ) {
+            // Register and enqueue the JavaScript file for NMI
+            wp_register_script(
+                'woo-nmi-js',
+                $this->force_ssl( plugins_url( '/assets/js/nmicheckout.js', __FILE__ ) ),
+                array( 'jquery', 'jquery-blockui' ),
+                NMI_WOOCOMMERCE_VERSION,
+                true
+            );
+
+            wp_enqueue_script( 'woo-nmi-js' );
+
+            // Localize script with data
+            wp_localize_script( 'woo-nmi-js', 'nmi_info', array(
+                'public_key'    => $this->checkout_public_key,
+                'currency_code' => strtoupper( get_woocommerce_currency() ),
+                'save_cards'    => $this->saved_cards,
+                'inline_3ds'    => $this->inline_challenge,
+                'inline_card'   => $this->inline_card_fields,
+            ) );
+        }
 
         // Gateway.js / Collect.js must load from NMI CDN (see NMI docs; bundled files were invalid).
         wp_register_script(

@@ -432,6 +432,8 @@
 				{
 					id: 'wc-nmi-for-woocommerce-cc-form',
 					className: 'wc-nmi-blocks-payment-method wc-payment-form',
+					// Contains the floated form-row-first/last rows; nothing else clears them in the block.
+					style: { display: 'flow-root' },
 				},
 				c.description
 					? createElement( 'div', { className: 'wc-block-components-checkout-step__description', dangerouslySetInnerHTML: { __html: c.description } } )

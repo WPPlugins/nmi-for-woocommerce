@@ -6,7 +6,7 @@ Author URI: https://profiles.wordpress.org/wpclubz/
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.6
+Stable tag: 1.0.7
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -14,7 +14,7 @@ Integrate NMI with WooCommerce for secure, PCI-compliant payments. Accept credit
 
 == Description ==
 
-**NMI for WooCommerce** is a powerful payment gateway plugin that allows you to securely accept credit cards and ACH payments directly on your WooCommerce store. Built with PCI compliance in mind, this plugin ensures that every transaction is handled safely and efficiently through the NMI (Network Merchants, Inc.) gateway, one of the most reliable payment processors in the market that offers robust payment solutions for merchants to accept a variety of payment methods online, including ACH eChecks.
+**[NMI for WooCommerce](https://nmiwp.com/)** is a powerful payment gateway plugin that allows you to securely accept credit cards and ACH payments directly on your WooCommerce store. Built with PCI compliance in mind, this plugin ensures that every transaction is handled safely and efficiently through the NMI (Network Merchants, Inc.) gateway, one of the most reliable payment processors in the market that offers robust payment solutions for merchants to accept a variety of payment methods online, including ACH eChecks.
 
 #### Key Features of NMI for WooCommerce
 * **Easy Installation**: Streamlined setup process with minimal configuration. Once installed, browse WooCommerce Settings - Payments and fill out a few fields, and you’ll be set up to accept credit card payments on your store.
@@ -97,6 +97,15 @@ This plugin integrates with several third-party services to process payments and
 
 
 == Changelog ==
+
+= 1.0.7 =
+
+**Fixed (Checkout block)**
+
+* The card fields could stay hidden on the Checkout block. The classic checkout script also loaded on the block page and hid the card form, and the block never fires the classic events that show it again, so the result depended on which script ran first. The classic script no longer loads on pages that use the Checkout block; the order-pay page still uses it.
+* The Expiration and CVV row could spill outside the payment panel in the Checkout block. The card form now contains its floated rows.
+
+Thanks again to the store owner who reported these on the support forum.
 
 = 1.0.6 =
 
@@ -181,6 +190,9 @@ Thanks to the store owner who reported these on the support forum.
 * Initial release version
 
 == Upgrade Notice ==
+
+= 1.0.7 =
+Fixes Checkout block card fields that could stay hidden, and the Expiration/CVV row spilling out of the payment panel. Update recommended for stores using the Checkout block.
 
 = 1.0.6 =
 Fixes the Checkout block: card fields not loading, every order requesting a Customer Vault record, and a critical error on declined cards. Update recommended for every store using the Cart and Checkout blocks.

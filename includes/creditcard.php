@@ -787,6 +787,13 @@ public function payment_scripts() {
 
 
 
+		/**
+		 * Fires before the card fields in classic checkout, for extra payment buttons.
+		 *
+		 * @param WC_Payment_Gateway_CC $gateway This gateway.
+		 */
+		do_action( 'nmifw_payment_fields', $this );
+
 		wp_enqueue_script( 'wc-credit-card-form' );
 		// $this->form();
 
@@ -926,7 +933,29 @@ public function payment_scripts() {
 		 * box is unticked, so test its value rather than its presence. Never vault a card
 		 * while Saved Cards is turned off: accounts without Customer Vault reject the request.
 		 */
+		// Collect.js wallet tokens (Apple Pay, Google Pay) say so in tokenType. They are one-time tokens.
+		$wallet_names = array(
+			'applePay'  => 'Apple Pay',
+			'googlePay' => 'Google Pay',
+		);
+		$wallet       = ( $nmi_collect_json && isset( $nmi_collect_json->tokenType ) && isset( $wallet_names[ $nmi_collect_json->tokenType ] ) )
+			? $wallet_names[ $nmi_collect_json->tokenType ]
+			: '';
+		if ( '' !== $wallet ) {
+			// Wallet tokens are single use, so they cannot pay subscription renewals.
+			if ( function_exists( 'wcs_order_contains_subscription' ) && ( wcs_order_contains_subscription( $order_id ) || wcs_is_subscription( $order_id ) ) ) {
+				/* translators: %s: wallet name, e.g. Apple Pay */
+				wc_add_notice( sprintf( __( '%s cannot be used for subscriptions. Please pay with a card.', 'nmi-for-woocommerce' ), $wallet ), 'error' );
+
+				return array( 'result' => 'failure' );
+			}
+
+			// A wallet payment never charges a saved card, even if one was selected when the button was pressed.
+			$_POST['wc-nmi-for-woocommerce-payment-token'] = 'new';
+		}
+
 		$save_card = $this->saved_cards
+			&& '' === $wallet
 			&& isset( $_POST['wc-nmi-for-woocommerce-new-payment-method'] )
 			&& wc_string_to_bool( wc_clean( wp_unslash( $_POST['wc-nmi-for-woocommerce-new-payment-method'] ) ) );
 
@@ -1053,6 +1082,12 @@ public function payment_scripts() {
 				$ccexp_expiry     = $exp_month . $exp_year;
 				$cardtype         = $wc_pd_token->get_card_type();
 			}
+		} elseif ( '' !== $wallet ) {
+			// The wallet hides the card number and expiry; it gives the last four digits and network.
+			$last_four_digits = isset( $nmi_collect_json->wallet->cardDetails ) ? substr( sanitize_text_field( $nmi_collect_json->wallet->cardDetails ), -4 ) : '';
+			$network          = isset( $nmi_collect_json->wallet->cardNetwork ) ? sanitize_text_field( $nmi_collect_json->wallet->cardNetwork ) : '';
+			$cardtype         = trim( $wallet . ' ' . $network );
+			$order->update_meta_data( 'NMI Wallet', $wallet );
 		} elseif ( $nmi_collect_json && isset( $nmi_collect_json->card ) ) {
 			$last_four_digits = substr( $nmi_collect_json->card->number, -4 );
 			$ccexp_expiry     = $nmi_collect_json->card->exp;
@@ -1822,26 +1857,76 @@ public function payment_scripts() {
 		 $order = wc_get_order( $order_id );
 
 		if ( ! $order || ! $order->get_transaction_id() ) {
-			return false;
+			return new WP_Error( 'nmi-error', __( 'This order has no NMI transaction ID, so it cannot be refunded through NMI.', 'nmi-for-woocommerce' ) );
 		}
 
+		if ( is_null( $amount ) || $amount <= 0 ) {
+			return new WP_Error( 'nmi-error', __( 'Enter a refund amount.', 'nmi-for-woocommerce' ) );
+		}
+
+		$response = $this->nmi_refund_request( 'refund', $order->get_transaction_id(), $amount );
+
+		/*
+		 * NMI only refunds settled transactions. A transaction that has not settled yet
+		 * (or an Authorize Only one) is voided instead, which is only possible for the full amount.
+		 */
+		$is_full_amount = wc_format_decimal( $amount, 2 ) === wc_format_decimal( $order->get_total(), 2 );
+		if ( ! is_wp_error( $response ) && '1' !== $response['response'] && $is_full_amount ) {
+			$void = $this->nmi_refund_request( 'void', $order->get_transaction_id() );
+			if ( ! is_wp_error( $void ) && '1' === $void['response'] ) {
+				/* translators: %s: NMI response text */
+				$order->add_order_note( sprintf( __( 'NMI transaction voided (it had not settled yet): %s', 'nmi-for-woocommerce' ), $void['responsetext'] ) );
+
+				return true;
+			}
+		}
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		if ( '1' === $response['response'] ) {
+			/* translators: 1: NMI response text, 2: refund transaction ID */
+			$order->add_order_note( sprintf( __( 'Refund %1$s - Refund ID: %2$s', 'nmi-for-woocommerce' ), $response['responsetext'], $response['transactionid'] ) );
+
+			return true;
+		}
+
+		// Returning an error makes WooCommerce discard the refund instead of recording one that never happened.
+		$message = $response['responsetext'];
+		if ( ! $is_full_amount ) {
+			$message .= ' ' . __( 'If the transaction has not settled yet, refund the full amount (it will be voided) or wait until it settles.', 'nmi-for-woocommerce' );
+		}
+
+		/* translators: %s: NMI response text */
+		return new WP_Error( 'nmi-error', sprintf( __( 'NMI refund failed: %s', 'nmi-for-woocommerce' ), $message ) );
+	}
+
+	/**
+	 * Send a refund or void to NMI.
+	 *
+	 * @param string     $type           'refund' or 'void'.
+	 * @param string     $transaction_id NMI transaction ID.
+	 * @param float|null $amount         Refund amount; not sent for a void.
+	 *
+	 * @return array|WP_Error Parsed NMI response, always with 'response' and 'responsetext'.
+	 */
+	private function nmi_refund_request( $type, $transaction_id, $amount = null ) {
 		$provider = $this->provider;
 
-		$nmi_adr = $this->$provider . '?';
-
-		if ( ! is_null( $amount ) ) {
-			$woonmi_args['type']          = 'refund';
-			$woonmi_args['security_key']      = $this->security_key;
-			$woonmi_args['transactionid'] = $order->get_transaction_id();
-			$woonmi_args['amount']        = number_format( $amount, 2, '.', '' );
+		$woonmi_args = array(
+			'type'          => $type,
+			'security_key'  => $this->security_key,
+			'transactionid' => $transaction_id,
+		);
+		if ( null !== $amount ) {
+			$woonmi_args['amount'] = number_format( $amount, 2, '.', '' );
 		}
 
-		$gateway_values = http_build_query( $woonmi_args );
-
 		$response = wp_remote_post(
-			$nmi_adr,
+			$this->$provider . '?',
 			array(
-				'body'      => $gateway_values,
+				'body'      => http_build_query( $woonmi_args ),
 				'sslverify' => true,
 				'timeout'   => 60,
 			)
@@ -1855,24 +1940,17 @@ public function payment_scripts() {
 			return new WP_Error( 'nmi-error', __( 'Empty NMI response.', 'nmi-for-woocommerce' ) );
 		}
 
-		parse_str( $response['body'], $response );
+		parse_str( $response['body'], $parsed );
 
-		if ( $response['response'] == '1' ) {
-			/* translators: 1: NMI response text, 2: refund transaction ID */
-			$order->add_order_note( sprintf( __( 'Refund %1$s - Refund ID: %2$s', 'nmi-for-woocommerce' ), $response['responsetext'], $response['transactionid'] ) );
-
-			return true;
-		} elseif ( $response['response'] == '2' ) {
-			$order->add_order_note( __( 'Transaction Declined', 'nmi-for-woocommerce' ) );
-
-			return true;
-		} elseif ( $response['response'] == '3' ) {
-			$order->add_order_note( __( 'Error in transaction data or system error.', 'nmi-for-woocommerce' ) );
-
-			return true;
+		if ( 'yes' === $this->debug ) {
+			$this->log->add( 'woonmi', sprintf( 'NMI %s response: %s', $type, esc_html( nmifw_loggable( $parsed ) ) ) );
 		}
 
-		return false;
+		return array(
+			'response'      => isset( $parsed['response'] ) ? (string) $parsed['response'] : '',
+			'responsetext'  => isset( $parsed['responsetext'] ) ? sanitize_text_field( $parsed['responsetext'] ) : __( 'No response text.', 'nmi-for-woocommerce' ),
+			'transactionid' => isset( $parsed['transactionid'] ) ? sanitize_text_field( $parsed['transactionid'] ) : '',
+		);
 	}
 
 	/**

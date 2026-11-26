@@ -104,6 +104,24 @@
 		} );
 	}
 
+	// Apple Pay and Google Pay are authenticated by the wallet, so they skip 3D Secure.
+	function isWalletResponse( response ) {
+		return !! response && ( 'applePay' === response.tokenType || 'googlePay' === response.tokenType );
+	}
+
+	/**
+	 * Extensions add Collect.js options (for example wallet buttons) by pushing a
+	 * function( config, context, props ) that returns the config onto
+	 * window.nmifwCollectConfigFilters.
+	 */
+	function applyCollectConfigFilters( config ) {
+		var filters = window.nmifwCollectConfigFilters || [];
+		for ( var i = 0; i < filters.length; i++ ) {
+			config = filters[ i ]( config, 'blocks', nmiBlocksRefs.props ) || config;
+		}
+		return config;
+	}
+
 	function clearPaymentRefs() {
 		nmiBlocksRefs.resolve = null;
 		nmiBlocksRefs.reject = null;
@@ -120,6 +138,15 @@
 		if ( ! resolve || ! emitResponse ) {
 			if ( $ ) {
 				nmiUnblockUI();
+			}
+			/*
+			 * A wallet button returns its token without Place Order being pressed. Keep the
+			 * token and submit the checkout; onPaymentSetup then hands it over.
+			 */
+			if ( isWalletResponse( response ) && props && typeof props.onSubmit === 'function' ) {
+				nmiBlocksRefs.walletResponse = response;
+				nmiBlocksRefs.walletResponseAt = Date.now();
+				props.onSubmit();
 			}
 			return;
 		}
@@ -140,7 +167,7 @@
 			} );
 		}
 
-		if ( c.publicKey ) {
+		if ( c.publicKey && ! isWalletResponse( response ) ) {
 			if ( typeof Gateway === 'undefined' ) {
 				if ( $ ) {
 					nmiUnblockUI();
@@ -258,7 +285,7 @@
 		}
 
 		try {
-			CollectJS.configure( {
+			CollectJS.configure( applyCollectConfigFilters( {
 				variant: 'inline',
 				styleSniffer: 'true',
 				fields: {
@@ -310,7 +337,7 @@
 				callback: function ( response ) {
 					runTokenCallback( response );
 				},
-			} );
+			} ) );
 		} catch ( e ) {
 			if ( typeof window.console !== 'undefined' && console.error ) {
 				console.error( 'NMI CollectJS.configure failed:', e );
@@ -408,6 +435,18 @@
 				}
 				var unsubscribe = onPaymentSetup( function () {
 					return new Promise( function ( resolve, reject ) {
+						/*
+						 * Use the wallet token only for the submit its button started. If that
+						 * submit stopped at checkout validation, a later Place Order must use the
+						 * card fields, not a wallet payment the shopper may have given up on.
+						 */
+						var walletResponse = nmiBlocksRefs.walletResponse;
+						var walletFresh = walletResponse && Date.now() - nmiBlocksRefs.walletResponseAt < 5000;
+						nmiBlocksRefs.walletResponse = null;
+						if ( walletFresh ) {
+							resolvePaymentSuccess( resolve, emitResponse, walletResponse, null );
+							return;
+						}
 						nmiBlocksRefs.props = props;
 						nmiBlocksRefs.resolve = resolve;
 						nmiBlocksRefs.reject = reject;
@@ -422,6 +461,28 @@
 				};
 			},
 			[ onPaymentSetup, emitResponse, props.billing ]
+		);
+
+		/*
+		 * Collect.js reads the price once, in configure(). When an extension shows
+		 * payment buttons (wallets), configure again whenever the order total changes
+		 * so the payment sheet shows the amount that will be charged.
+		 */
+		var cartTotal = props.billing && props.billing.cartTotal ? props.billing.cartTotal.value : null;
+		useEffect(
+			function () {
+				if ( ! c.paymentButtons || ! nmiBlocksRefs.configured ) {
+					return;
+				}
+				var id = window.setTimeout( function () {
+					nmiBlocksRefs.configured = false;
+					initCollectConfigure();
+				}, 300 );
+				return function () {
+					window.clearTimeout( id );
+				};
+			},
+			[ cartTotal ]
 		);
 
 		return createElement(
@@ -448,6 +509,9 @@
 						},
 						c.tokenizationKeyHelp
 					)
+					: null,
+				c.paymentButtons
+					? createElement( 'div', { id: 'nmi-payment-buttons', className: 'nmi-payment-buttons' } )
 					: null,
 				createElement(
 					'div',

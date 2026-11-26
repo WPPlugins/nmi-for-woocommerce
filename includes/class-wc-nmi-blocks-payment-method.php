@@ -48,7 +48,7 @@ final class NMIFW_Blocks_Payment_Method extends AbstractPaymentMethodType {
 	 * @return string[]
 	 */
 	public function get_payment_method_script_handles() {
-		$version = defined( 'NMI_WOOCOMMERCE_VERSION' ) ? NMI_WOOCOMMERCE_VERSION : '1.0.7';
+		$version = defined( 'NMI_WOOCOMMERCE_VERSION' ) ? NMI_WOOCOMMERCE_VERSION : '1.0.8';
 
 		if ( ! wp_script_is( 'nmi-gateway-js', 'registered' ) ) {
 			wp_register_script(
@@ -138,7 +138,7 @@ final class NMIFW_Blocks_Payment_Method extends AbstractPaymentMethodType {
 		$token = trim( (string) $this->get_setting( 'token_public_key', '' ) );
 		$valid = $this->is_token_public_key_format_valid( $token );
 
-		return array(
+		$data = array(
 			'title'                       => (string) $this->get_setting( 'title', __( 'Credit Card', 'nmi-for-woocommerce' ) ),
 			'description'                 => (string) $this->get_setting( 'description', '' ),
 			'publicKey'                   => (string) $this->get_setting( 'checkout_public_key', '' ),
@@ -150,7 +150,17 @@ final class NMIFW_Blocks_Payment_Method extends AbstractPaymentMethodType {
 			'inline3ds'                   => isset( $this->settings['inline_challenge'] ) && 'yes' === $this->settings['inline_challenge'],
 			'inlineCard'                  => isset( $this->settings['inline_card_fields'] ) && 'yes' === $this->settings['inline_card_fields'],
 			'supports'                    => $this->get_supported_features(),
+			// Set by extensions that add payment buttons; renders #nmi-payment-buttons.
+			'paymentButtons'              => false,
 		);
+
+		/**
+		 * Filters the data passed to the Checkout block script (window.nmiBlocksCheckout).
+		 *
+		 * @param array $data     Block script data.
+		 * @param array $settings Gateway settings.
+		 */
+		return apply_filters( 'nmifw_blocks_payment_method_data', $data, $this->settings );
 	}
 
 	/**

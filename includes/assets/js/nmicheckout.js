@@ -7,6 +7,26 @@ jQuery(document).ready(function($) {
     
 	var checkout_form = jQuery("form.checkout, form#order_review, form#add_payment_method");
 
+    // True from Place Order until Collect.js returns a token or a field error.
+    var woonmi_paying = false;
+
+    /**
+     * Extensions add Collect.js options (for example wallet buttons) by pushing a
+     * function( config ) that returns the config onto window.nmifwCollectConfigFilters.
+     */
+    function woonmi_collect_config( config ) {
+        var filters = window.nmifwCollectConfigFilters || [];
+        for ( var i = 0; i < filters.length; i++ ) {
+            config = filters[ i ]( config, 'classic' ) || config;
+        }
+        return config;
+    }
+
+    // Apple Pay and Google Pay are authenticated by the wallet, so they skip 3D Secure.
+    function woonmi_is_wallet( response ) {
+        return !! response && ( 'applePay' === response.tokenType || 'googlePay' === response.tokenType );
+    }
+
     /**
      * Append token fields without breaking JSON (do not build HTML with JSON in attribute strings).
      */
@@ -68,7 +88,7 @@ jQuery(document).ready(function($) {
         if( nmi_info.inline_card ){
 
 
-            CollectJS.configure({
+            CollectJS.configure( woonmi_collect_config( {
                 "variant" : "inline",
                 "styleSniffer" : "true",
                 //"paymentSelector" : "#place_order",
@@ -96,6 +116,17 @@ jQuery(document).ready(function($) {
                         var message = field + " is OK: " + message;
                         //nmi_error[field] = '';
                     } else {
+                        /*
+                         * Collect.js also checks each field as it loses focus. Chrome's card
+                         * autofill moves focus across the card iframes before the values land,
+                         * so that check reports "Field is empty" for a card that is being filled.
+                         * Only report errors for an actual Place Order attempt.
+                         */
+                        if ( ! woonmi_paying ) {
+                            console.log( field + ' ' + message );
+                            return;
+                        }
+                        woonmi_paying = false;
                         if( field == 'ccnumber' ){
                             field = 'Card Number'
                         }
@@ -114,6 +145,7 @@ jQuery(document).ready(function($) {
                     console.log(message);
                 },
                 'callback' : function(response) {
+                    woonmi_paying = false;
 
                     if( !nmi_info.inline_card ){
     
@@ -139,7 +171,7 @@ jQuery(document).ready(function($) {
 
                     jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'none');
 
-                    if( nmi_info.public_key != '' ){
+                    if( nmi_info.public_key != '' && ! woonmi_is_wallet( response ) ){
 
                         const options = {
                             paymentToken: response.token,
@@ -295,13 +327,13 @@ jQuery(document).ready(function($) {
 
                     }
                 }
-            });
+            } ) );
 
 
         }else{
 
 
-            CollectJS.configure({
+            CollectJS.configure( woonmi_collect_config( {
                 //"variant" : "inline",
                 "styleSniffer" : "true",
                 //"paymentSelector" : "#place_order",
@@ -338,6 +370,17 @@ jQuery(document).ready(function($) {
                         var message = field + " is OK: " + message;
                         //nmi_error[field] = '';
                     } else {
+                        /*
+                         * Collect.js also checks each field as it loses focus. Chrome's card
+                         * autofill moves focus across the card iframes before the values land,
+                         * so that check reports "Field is empty" for a card that is being filled.
+                         * Only report errors for an actual Place Order attempt.
+                         */
+                        if ( ! woonmi_paying ) {
+                            console.log( field + ' ' + message );
+                            return;
+                        }
+                        woonmi_paying = false;
                         if( field == 'ccnumber' ){
                             field = 'Card Number'
                         }
@@ -356,6 +399,7 @@ jQuery(document).ready(function($) {
                     console.log(message);
                 },
                 'callback' : function(response) {
+                    woonmi_paying = false;
 
                     if( !nmi_info.inline_card ){
     
@@ -381,7 +425,7 @@ jQuery(document).ready(function($) {
 
                     jQuery('#wc-nmi-for-woocommerce-cc-form').css('display', 'none');
 
-                    if( nmi_info.public_key != '' ){
+                    if( nmi_info.public_key != '' && ! woonmi_is_wallet( response ) ){
 
                         const options = {
                             paymentToken: response.token,
@@ -537,7 +581,7 @@ jQuery(document).ready(function($) {
 
                     }
                 }
-            });
+            } ) );
 
 
 
@@ -624,6 +668,7 @@ jQuery(document).ready(function($) {
                 }
                     
         
+                woonmi_paying = true;
                 CollectJS.startPaymentRequest();
                 return false;
             }

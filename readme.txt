@@ -6,7 +6,7 @@ Author URI: https://profiles.wordpress.org/wpclubz/
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -97,6 +97,18 @@ This plugin integrates with several third-party services to process payments and
 
 
 == Changelog ==
+
+= 1.0.8 =
+
+**Fixed**
+
+* WooCommerce refunds: a refund NMI declined was still recorded in WooCommerce as refunded, although no money went back to the card. WooCommerce now shows NMI's reason and records nothing.
+* WooCommerce refunds: NMI only refunds settled transactions. A full refund of a transaction that has not settled yet (including Authorize Only orders) is now voided instead. A partial refund of an unsettled transaction explains that you can refund the full amount or wait until it settles.
+* Classic checkout: Chrome's saved-card autofill showed "Card Number Field is empty" while the card was being filled. Field errors now appear only when Place Order is pressed.
+
+**Developers**
+
+* New hooks for extra payment buttons: the `nmifw_payment_fields` action, the `nmifw_blocks_payment_method_data` filter, and `window.nmifwCollectConfigFilters` for Collect.js options.
 
 = 1.0.7 =
 
@@ -190,6 +202,9 @@ Thanks to the store owner who reported these on the support forum.
 * Initial release version
 
 == Upgrade Notice ==
+
+= 1.0.8 =
+Fixes WooCommerce refunds that were recorded although NMI declined them, voids unsettled transactions on full refunds, and stops a false "Card Number Field is empty" error with Chrome autofill.
 
 = 1.0.7 =
 Fixes Checkout block card fields that could stay hidden, and the Expiration/CVV row spilling out of the payment panel. Update recommended for stores using the Checkout block.

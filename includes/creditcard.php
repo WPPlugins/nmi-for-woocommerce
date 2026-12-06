@@ -852,21 +852,32 @@ public function payment_scripts() {
 		wp_nonce_field( 'wc_woonmi_payment_action', 'wc_woonmi_payment_nonce' );
 	}
 
+	/**
+	 * Whether the gateway nonce posted with the payment is valid.
+	 *
+	 * Not checked while WooCommerce's Store API processes a Checkout block payment: the
+	 * Store API has already verified its own nonce for that request, and when the shopper
+	 * ticks "Create an account" it logs the new customer in before payment runs. The gateway
+	 * nonce was created while the shopper was logged out, so it can no longer verify.
+	 *
+	 * @return bool
+	 */
+	private function payment_nonce_is_valid() {
+		if ( did_action( 'woocommerce_rest_checkout_process_payment_with_context' ) ) {
+			return true;
+		}
+		$nonce = isset( $_POST['wc_woonmi_payment_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['wc_woonmi_payment_nonce'] ) ) : '';
+		return (bool) wp_verify_nonce( $nonce, 'wc_woonmi_payment_action' );
+	}
+
 	public function validate_fields() {
     global $woocommerce;
 
-    // Check if nonce is set and verify it
-    if ( ! isset( $_POST['wc_woonmi_payment_nonce'] ) ) {
-        wc_add_notice( __( 'Nonce value is missing. Please try again.', 'nmi-for-woocommerce' ), 'error' );
-        return;
-    }
-
-    // Sanitize and unslash the nonce value
-    $nonce = sanitize_text_field( wp_unslash( $_POST['wc_woonmi_payment_nonce'] ) );
-
-    // Verify the nonce
-    if ( ! wp_verify_nonce( $nonce, 'wc_woonmi_payment_action' ) ) {
-        wc_add_notice( __( 'Nonce verification failed. Please try again.', 'nmi-for-woocommerce' ), 'error' );
+    if ( ! $this->payment_nonce_is_valid() ) {
+        $message = isset( $_POST['wc_woonmi_payment_nonce'] )
+            ? __( 'Nonce verification failed. Please try again.', 'nmi-for-woocommerce' )
+            : __( 'Nonce value is missing. Please try again.', 'nmi-for-woocommerce' );
+        wc_add_notice( $message, 'error' );
         return;
     }
 
@@ -894,8 +905,7 @@ public function payment_scripts() {
 	public function process_payment( $order_id ) {
 		global $woocommerce;
 
-		$nonce = isset( $_POST['wc_woonmi_payment_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['wc_woonmi_payment_nonce'] ) ) : '';
-		if ( ! wp_verify_nonce( $nonce, 'wc_woonmi_payment_action' ) ) {
+		if ( ! $this->payment_nonce_is_valid() ) {
 			wc_add_notice( __( 'Nonce verification failed. Please refresh the page and try again.', 'nmi-for-woocommerce' ), 'error' );
 
 			return array( 'result' => 'failure' );

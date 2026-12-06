@@ -6,7 +6,7 @@ Author URI: https://profiles.wordpress.org/wpclubz/
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.8
+Stable tag: 1.0.9
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -97,6 +97,14 @@ This plugin integrates with several third-party services to process payments and
 
 
 == Changelog ==
+
+= 1.0.9 =
+
+**Fixed (Checkout block)**
+
+* A guest who ticked "Create an account" and paid by card got "Nonce verification failed. Please try again.", and so did every retry until the page was reloaded, although the account was created. WooCommerce logs the new customer in before payment runs, so the card form's security token, created while the shopper was logged out, no longer matched. In the Checkout block the gateway now relies on the check WooCommerce's Store API already makes on that request; classic checkout keeps its own check.
+
+Thanks to the store owner who reported this with a precise diagnosis.
 
 = 1.0.8 =
 
@@ -202,6 +210,9 @@ Thanks to the store owner who reported these on the support forum.
 * Initial release version
 
 == Upgrade Notice ==
+
+= 1.0.9 =
+Fixes "Nonce verification failed" in the Checkout block when a guest creates an account while paying by card. Update recommended for stores using the Checkout block with account creation.
 
 = 1.0.8 =
 Fixes WooCommerce refunds that were recorded although NMI declined them, voids unsettled transactions on full refunds, and stops a false "Card Number Field is empty" error with Chrome autofill.

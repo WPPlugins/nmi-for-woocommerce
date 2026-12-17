@@ -3,14 +3,14 @@
 * Plugin Name: NMI for WooCommerce
 * Plugin URI: https://nmiwp.com/
 * Description: Accept payments seamlessly with NMI for WooCommerce plugin (Network Merchants Inc Gateway).
-* Version: 1.0.9
+* Version: 1.1.0
 * Author: NMI for WooCommerce
 * Author URI: https://profiles.wordpress.org/wpclubz/
 * Domain Path: /languages
 * Requires at least: 6.0
 * Requires PHP: 7.4
 * WC requires at least: 3.3
-* WC tested up to: 11.0
+* WC tested up to: 11.4
 * Text Domain: nmi-for-woocommerce
 * License: GPLv3
 * License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'NMI_WOOCOMMERCE_VERSION' ) ) {
-	define( 'NMI_WOOCOMMERCE_VERSION', '1.0.9' );
+	define( 'NMI_WOOCOMMERCE_VERSION', '1.1.0' );
 }
 
 /**
@@ -227,6 +227,7 @@ if ( ! function_exists( 'nfw_fs' ) ) {
 add_action( 'before_woocommerce_init', function() {
 	if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
 		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
 	}
 } );
 
@@ -319,7 +320,7 @@ function nmifw_render_settings_page() {
         <!-- Promotion content starts here -->
          <div class="nmi-promotion">
             <h2><?php esc_html_e( 'Unlock the Full Power of NMI for WooCommerce!', 'nmi-for-woocommerce' ); ?></h2>
-            <p><?php esc_html_e( 'NMI provides everything your business needs to accept a wide range of payments online, making it the ideal solution for processing credit, debit, and electronic payments. With our NMI for WooCommerce plugin, you can seamlessly integrate the NMI payment gateway to accept payments via credit cards or ACH (eCheck) directly on your WooCommerce store — without redirecting customers offsite.', 'nmi-for-woocommerce' ); ?></p>
+            <p><?php esc_html_e( 'NMI provides everything your business needs to accept a wide range of payments online, making it the ideal solution for processing credit, debit, and electronic payments. With our NMI for WooCommerce plugin, you can seamlessly integrate the NMI payment gateway to accept payments via credit cards, and ACH (eCheck) on the Agency and Enterprise plans, directly on your WooCommerce store — without redirecting customers offsite.', 'nmi-for-woocommerce' ); ?></p>
 
             <h3><?php esc_html_e( 'Why Choose NMI for WooCommerce?', 'nmi-for-woocommerce' ); ?></h3>
             <ul>
@@ -330,22 +331,22 @@ function nmifw_render_settings_page() {
                 <li><?php esc_html_e( 'Refunds Made Simple: Process refunds directly from your WooCommerce dashboard.', 'nmi-for-woocommerce' ); ?></li>
                 <li><?php esc_html_e( 'Email Receipts: Optionally send receipts directly from your NMI merchant account.', 'nmi-for-woocommerce' ); ?></li>
                 <li><?php esc_html_e( 'Detailed Logging: Enable logging for easy troubleshooting.', 'nmi-for-woocommerce' ); ?></li>
+                <li><?php esc_html_e( 'Saved Cards: Customers can save a card in the NMI Customer Vault for quicker checkouts.', 'nmi-for-woocommerce' ); ?></li>
+                <li><?php esc_html_e( '3D Secure 2: Verify cardholders with 3D Secure 2 for SCA compliance.', 'nmi-for-woocommerce' ); ?></li>
+                <li><?php esc_html_e( 'Subscriptions: Take recurring payments with WooCommerce Subscriptions.', 'nmi-for-woocommerce' ); ?></li>
             </ul>
 
-            <h3><?php esc_html_e( 'Pro Features for Even More Power!', 'nmi-for-woocommerce' ); ?></h3>
+            <h3><?php esc_html_e( 'Paid Plans Add More Ways to Pay', 'nmi-for-woocommerce' ); ?></h3>
             <ul>
-                <li><?php esc_html_e( 'Manage Subscriptions: Handle recurring payments with WooCommerce Subscriptions.', 'nmi-for-woocommerce' ); ?></li>
-                <li><?php esc_html_e( 'Pre-Order Support: Let customers pre-order products and charge their card automatically.', 'nmi-for-woocommerce' ); ?></li>
-                <li><?php esc_html_e( '3D Secure 2: Ensure compliance with SCA regulations using 3D Secure 2 verification.', 'nmi-for-woocommerce' ); ?></li>
-                <li><?php esc_html_e( 'ACH Payments: Accept ACH (eCheck) payments for smoother transactions.', 'nmi-for-woocommerce' ); ?></li>
-                <li><?php esc_html_e( 'Pay via Saved Cards: Allow customers to save card details for quicker checkouts.', 'nmi-for-woocommerce' ); ?></li>
+                <li><?php esc_html_e( 'Pro: Apple Pay and Google Pay on the card gateway, plus priority support.', 'nmi-for-woocommerce' ); ?></li>
+                <li><?php esc_html_e( 'Agency and Enterprise: ACH (eCheck) bank payments, plus everything in Pro.', 'nmi-for-woocommerce' ); ?></li>
             </ul>
 
-            <p><?php esc_html_e( 'Ready to Upgrade? Get all these powerful features with the Pro Version today and boost your WooCommerce store’s potential.', 'nmi-for-woocommerce' ); ?></p>
+            <p><?php esc_html_e( 'Compare the plans and pick the one that fits your store.', 'nmi-for-woocommerce' ); ?></p>
 
             <!-- Upgrade button with dynamic Freemius upgrade URL -->
             <?php if ( $nfw_fs ) : ?>
-                <a href="<?php echo esc_url( $nfw_fs->get_upgrade_url() ); ?>" class="button button-primary"><?php esc_html_e( 'Upgrade to Enterprise', 'nmi-for-woocommerce' ); ?></a>
+                <a href="<?php echo esc_url( $nfw_fs->get_upgrade_url() ); ?>" class="button button-primary"><?php esc_html_e( 'See Plans and Upgrade', 'nmi-for-woocommerce' ); ?></a>
             <?php endif; ?>
         </div>
     </div>

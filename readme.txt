@@ -4,21 +4,22 @@ Tags: nmi woocommerce, payment gateway, nmi, network merchants, pci
 Plugin URI: https://nmiwp.com/
 Author URI: https://profiles.wordpress.org/wpclubz/
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.9
+Stable tag: 1.1.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Integrate NMI with WooCommerce for secure, PCI-compliant payments. Accept credit cards and ACH for smooth WooCommerce transactions.
+Integrate NMI with WooCommerce for secure, PCI-compliant payments. Accept credit cards, plus ACH on the Agency and Enterprise plans.
 
 == Description ==
 
-**[NMI for WooCommerce](https://nmiwp.com/)** is a powerful payment gateway plugin that allows you to securely accept credit cards and ACH payments directly on your WooCommerce store. Built with PCI compliance in mind, this plugin ensures that every transaction is handled safely and efficiently through the NMI (Network Merchants, Inc.) gateway, one of the most reliable payment processors in the market that offers robust payment solutions for merchants to accept a variety of payment methods online, including ACH eChecks.
+**[NMI for WooCommerce](https://nmiwp.com/)** is a powerful payment gateway plugin that allows you to securely accept credit cards (and ACH payments on the Agency and Enterprise plans) directly on your WooCommerce store. Built with PCI compliance in mind, this plugin ensures that every transaction is handled safely and efficiently through the NMI (Network Merchants, Inc.) gateway, one of the most reliable payment processors in the market that offers robust payment solutions for merchants to accept a variety of payment methods online, including ACH eChecks.
 
 #### Key Features of NMI for WooCommerce
 * **Easy Installation**: Streamlined setup process with minimal configuration. Once installed, browse WooCommerce Settings - Payments and fill out a few fields, and you’ll be set up to accept credit card payments on your store.
-* **Secure ACH Processing**: Leverages NMI's tokenization library for secure ACH payments, ensuring PCI compliance.
+* **ACH / eCheck [Agency and Enterprise plans]**: Leverages NMI's tokenization library for secure ACH payments, ensuring PCI compliance.
+* **Apple Pay and Google Pay [all paid plans]**: Wallet buttons on the card gateway, in classic checkout and the Checkout block.
 * **Secure Payment Processing**: Leverages the Collect.js tokenization library to securely transmit payment data directly to NMI, eliminating the need for PCI-DSS certification concerns.
 * **Card Verification**: The plugin integrates card processing and verification to process credit card payments synchronized with card verification.
 * **Refund Management**: Process full or partial refunds directly from the WooCommerce dashboard, including one-time orders.
@@ -27,7 +28,7 @@ Integrate NMI with WooCommerce for secure, PCI-compliant payments. Accept credit
 * **Payment Method Restriction**: Restrict certain card types during checkout with appropriate error messaging.
 * **Gateway Receipts**: Option to send payment receipts directly from your NMI account.
 * **Detailed Logging**: Enable logging to troubleshoot and debug any issues, providing valuable insights when needed.
-* **Manage Subscriptions [Enterprise Version]**: Utilize the WooCommerce Subscriptions extension to create and manage recurring payment products, offering residual revenue that you can monitor.
+* **Manage Subscriptions**: Utilize the WooCommerce Subscriptions extension to create and manage recurring payment products, offering residual revenue that you can monitor.
 * **No Sensitive Data Stored On-Site**: Uses NMI's "customer vault" to charge future payments without storing sensitive data on your site.
 * **Customizable Payment Experience**: Tailor the payment experience to match your brand's look and feel by adjusting settings like displayed payment methods and transaction descriptions.
 * **Advanced Security**: Uses encryption and tokenization to protect sensitive customer data, minimizing data breach risks and ensuring PCI compliance.
@@ -54,9 +55,9 @@ This plugin is not affiliated with or endorsed by NMI, WooCommerce, or Automatti
 
 1. Upload the `nmi-for-woocommerce` directory to the `/wp-content/plugins/` directory.
 2. Activate the plugin through the 'Plugins' menu in WordPress.
-3. Navigate to the WooCommerce settings page, select the 'Payments' tab, and configure the 'NMI CC' (and 'NMI eCheck') settings.
+3. Navigate to the WooCommerce settings page, select the 'Payments' tab, and configure the 'NMI CC' settings (and 'NMI eCheck' on the Agency and Enterprise plans).
 4. Enable the payment method and enter your NMI API keys (Public Key and Private Key).
-5. Save changes and start accepting ACH payments on your WooCommerce store.
+5. Save changes and start accepting payments on your WooCommerce store.
 
 == Frequently Asked Questions ==
 
@@ -97,6 +98,18 @@ This plugin integrates with several third-party services to process payments and
 
 
 == Changelog ==
+
+= 1.1.0 =
+
+**Compatibility**
+
+* Tested up to WordPress 7.2 and WooCommerce 11.4, with HPOS on and off.
+* Declares compatibility with the WooCommerce Cart and Checkout blocks, so WooCommerce no longer lists the plugin as possibly incompatible in the block editor. The plugin already worked in the Checkout block; this only removes the warning.
+* Order and subscription details are now read through WooCommerce's getters. This removes "called incorrectly" notices and a PHP 8.2 deprecation warning from debug logs. What is sent to NMI is unchanged.
+
+**Changed**
+
+* The upgrade box on the NMI Settings page now lists what each paid plan adds. It had listed saved cards, 3D Secure 2 and WooCommerce Subscriptions as paid features, but they have always been part of the free plugin, and it mentioned pre-orders, which the plugin does not handle. Payment processing is unchanged.
 
 = 1.0.9 =
 
@@ -210,6 +223,9 @@ Thanks to the store owner who reported these on the support forum.
 * Initial release version
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Compatibility update for WordPress 7.2 and WooCommerce 11.4, with Checkout block compatibility declared. Also corrects the plan comparison on the NMI Settings page.
 
 = 1.0.9 =
 Fixes "Nonce verification failed" in the Checkout block when a guest creates an account while paying by card. Update recommended for stores using the Checkout block with account creation.

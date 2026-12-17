@@ -48,7 +48,7 @@ final class NMIFW_Blocks_Payment_Method extends AbstractPaymentMethodType {
 	 * @return string[]
 	 */
 	public function get_payment_method_script_handles() {
-		$version = defined( 'NMI_WOOCOMMERCE_VERSION' ) ? NMI_WOOCOMMERCE_VERSION : '1.0.9';
+		$version = defined( 'NMI_WOOCOMMERCE_VERSION' ) ? NMI_WOOCOMMERCE_VERSION : '1.1.0';
 
 		if ( ! wp_script_is( 'nmi-gateway-js', 'registered' ) ) {
 			wp_register_script(

@@ -1123,15 +1123,14 @@ public function payment_scripts() {
 
 				$woonmi_args['email'] = $order->get_billing_email();
 
-				$woonmi_args['invoice'] = $order->order_key;
+				$woonmi_args['invoice'] = $order->get_order_key();
 
-				$AmountInput = number_format( $order->order_total, 2, '.', '' );
+				$AmountInput = number_format( (float) $order->get_total(), 2, '.', '' );
 
 				$woonmi_args['amount'] = $AmountInput;
 
-				if ( in_array( $order->billing_country, array( 'US', 'CA' ) ) ) {
-					$order->billing_phone = str_replace( array( '( ', '-', ' ', ' )', '.' ), '', $order->get_billing_phone() );
-					$woonmi_args['phone'] = $order->billing_phone;
+				if ( in_array( $order->get_billing_country(), array( 'US', 'CA' ), true ) ) {
+					$woonmi_args['phone'] = str_replace( array( '( ', '-', ' ', ' )', '.' ), '', $order->get_billing_phone() );
 				} else {
 					$woonmi_args['phone'] = $order->get_billing_phone();
 				}
@@ -1201,8 +1200,8 @@ public function payment_scripts() {
 					$order_items = $order->get_items();
 
 					$unconverted_periods = array(
-						'billing_period' => $subscription->billing_period,
-						'trial_period'   => $subscription->trial_period,
+						'billing_period' => $subscription->get_billing_period(),
+						'trial_period'   => $subscription->get_trial_period(),
 					);
 
 					$converted_periods = array();
@@ -1228,12 +1227,12 @@ public function payment_scripts() {
 
 					$sign_up_fee            = $subscription->get_sign_up_fee();
 					$price_per_period       = $subscription->get_total();
-					$subscription_interval  = $subscription->billing_interval;
+					$subscription_interval  = $subscription->get_billing_interval();
 					$start_timestamp        = $subscription->get_time( 'start' );
 					$trial_end_timestamp    = $subscription->get_time( 'trial_end' );
 					$next_payment_timestamp = $subscription->get_time( 'next_payment' );
 
-					$is_synced_subscription = WC_Subscriptions_Synchroniser::subscription_contains_synced_product( $subscription->id );
+					$is_synced_subscription = WC_Subscriptions_Synchroniser::subscription_contains_synced_product( $subscription->get_id() );
 
 					if ( $is_synced_subscription ) {
 						$length_from_timestamp = $next_payment_timestamp;
@@ -1243,7 +1242,7 @@ public function payment_scripts() {
 						$length_from_timestamp = $start_timestamp;
 					}
 
-					$subscription_length = wcs_estimate_periods_between( $length_from_timestamp, $subscription->get_time( 'end' ), $subscription->billing_period );
+					$subscription_length = wcs_estimate_periods_between( $length_from_timestamp, $subscription->get_time( 'end' ), $subscription->get_billing_period() );
 
 					$subscription_installments = $subscription_length / $subscription_interval;
 
@@ -1342,15 +1341,14 @@ public function payment_scripts() {
 
 				$woonmi_args['email'] = $order->get_billing_email();
 
-				$woonmi_args['invoice'] = $order->order_key;
+				$woonmi_args['invoice'] = $order->get_order_key();
 
-				$AmountInput = number_format( $order->order_total, 2, '.', '' );
+				$AmountInput = number_format( (float) $order->get_total(), 2, '.', '' );
 
 				$woonmi_args['amount'] = $AmountInput;
 
-				if ( in_array( $order->billing_country, array( 'US', 'CA' ) ) ) {
-					$order->billing_phone = str_replace( array( '( ', '-', ' ', ' )', '.' ), '', $order->get_billing_phone() );
-					$woonmi_args['phone'] = $order->billing_phone;
+				if ( in_array( $order->get_billing_country(), array( 'US', 'CA' ), true ) ) {
+					$woonmi_args['phone'] = str_replace( array( '( ', '-', ' ', ' )', '.' ), '', $order->get_billing_phone() );
 				} else {
 					$woonmi_args['phone'] = $order->get_billing_phone();
 				}
@@ -1427,15 +1425,14 @@ public function payment_scripts() {
 
 			$woonmi_args['email'] = $order->get_billing_email();
 
-			$woonmi_args['invoice'] = $order->order_key;
+			$woonmi_args['invoice'] = $order->get_order_key();
 
-			$AmountInput = number_format( $order->order_total, 2, '.', '' );
+			$AmountInput = number_format( (float) $order->get_total(), 2, '.', '' );
 
 			$woonmi_args['amount'] = $AmountInput;
 
-			if ( in_array( $order->billing_country, array( 'US', 'CA' ) ) ) {
-				$order->billing_phone = str_replace( array( '( ', '-', ' ', ' )', '.' ), '', $order->get_billing_phone() );
-				$woonmi_args['phone'] = $order->billing_phone;
+			if ( in_array( $order->get_billing_country(), array( 'US', 'CA' ), true ) ) {
+				$woonmi_args['phone'] = str_replace( array( '( ', '-', ' ', ' )', '.' ), '', $order->get_billing_phone() );
 			} else {
 				$woonmi_args['phone'] = $order->get_billing_phone();
 			}
